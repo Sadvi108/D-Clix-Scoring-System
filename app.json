@@ -55,7 +55,8 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "./plugins/withExtraTrustAnchors"
     ],
     "scheme": "dclixscoring",
     "backgroundColor": "#0b0e13",
