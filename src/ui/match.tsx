@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useLinkPill } from '@/device/network';
 import type { Athlete, Side } from '@/core/types';
@@ -71,6 +72,10 @@ export function AthletePlate({ side, athlete, tag, accuracy, presentation, compa
   const tagFg = '#ffffff';
   const total = accuracy != null && presentation != null ? accuracy + presentation : null;
   const mirror = mirrorProp ?? side === 'hong';
+  // A narrow plate (PK on a tablet in portrait) puts the scores under the name, so the name and
+  // team keep their room instead of running into the score cells.
+  const [width, setWidth] = useState(0);
+  const stack = showScores && !compact && width > 0 && width < 380;
   const scores = showScores ? (
     <View style={[styles.scores, mirror && { flexDirection: 'row-reverse' }]}>
       <Cell k="Acc" v={f1(accuracy)} compact={compact} />
@@ -79,14 +84,16 @@ export function AthletePlate({ side, athlete, tag, accuracy, presentation, compa
     </View>
   ) : null;
   return (
-    <View style={[styles.plate, { backgroundColor: bg, flexDirection: mirror ? 'row-reverse' : 'row', paddingVertical: compact ? 6 : space[3] }]}>
-      <View style={{ flex: 1, minWidth: 0, alignItems: mirror ? 'flex-end' : 'flex-start', gap: 2 }}>
-        <View style={{ flexDirection: mirror ? 'row-reverse' : 'row', alignItems: 'center', gap: space[2] }}>
+    <View onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
+      style={[styles.plate, { backgroundColor: bg, flexDirection: stack ? 'column' : mirror ? 'row-reverse' : 'row', paddingVertical: compact ? 6 : space[3] },
+        stack && { alignItems: mirror ? 'flex-end' : 'flex-start', gap: space[1] }]}>
+      <View style={[{ minWidth: 0, alignItems: mirror ? 'flex-end' : 'flex-start', gap: 2 }, stack ? { alignSelf: 'stretch' } : { flex: 1 }]}>
+        <View style={{ flexDirection: mirror ? 'row-reverse' : 'row', alignItems: 'center', gap: space[2], maxWidth: '100%' }}>
           <View style={[styles.tag, { backgroundColor: tagBg }]}>
             <Txt v="overline" color={tagFg} style={{ fontSize: 10 }}>{(tag ?? (side === 'solo' ? 'Entry' : side)).toUpperCase()}</Txt>
           </View>
           {flag(athlete.nat) ? <Txt style={{ fontSize: compact ? 16 : 22, lineHeight: compact ? 20 : 26 }}>{flag(athlete.nat)}</Txt> : null}
-          <Txt v="overline" color="inkMuted" style={{ fontSize: 12 }}>{athlete.nat}</Txt>
+          <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ fontSize: 12, flexShrink: 1 }}>{athlete.nat}</Txt>
         </View>
         <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: compact ? 15 : 21, lineHeight: compact ? 19 : 26 }}>{athlete.name}</Txt>
         {athlete.members?.length && !compact ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{athlete.members.join(' · ')}</Txt> : null}
@@ -107,8 +114,10 @@ function Cell({ k, v, total, compact }: { k: string; v: string; total?: boolean;
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, gap: space[3] },
-  side: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], minWidth: 0 },
-  center: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
+  // Sides keep their content (menu, game no., ring / round, judge, link); a long category line
+  // shrinks and truncates in the middle instead of squashing them.
+  side: { flexGrow: 1, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  center: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1, minWidth: 0 },
   judge: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   plate: { borderRadius: radius.md, paddingHorizontal: space[4], alignItems: 'center', gap: space[3], minWidth: 0 },
   tag: { height: 20, paddingHorizontal: 7, borderRadius: radius.sm, justifyContent: 'center' },
