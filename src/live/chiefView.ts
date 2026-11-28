@@ -65,7 +65,10 @@ export const outcomeTag = (o: GameOutcome): Tag => OUTCOME[o] ?? { label: o, ton
 
 export function winnerName(g: HistoryGame): string | null {
   if (!g.winner) return null;
-  return g.athletes?.find((a) => a.corner === g.winner)?.name ?? (g.winner === 'BLUE' ? 'Blue' : g.winner === 'RED' ? 'Red' : g.winner);
+  // The server has sent both athletes of a feeder game in one corner (UAT 28 Nov); the one ranked 1 won.
+  const inCorner = (g.athletes ?? []).filter((a) => a.corner === g.winner);
+  const won = inCorner.find((a) => a.result?.rank === 1) ?? inCorner[0];
+  return won?.name ?? (g.winner === 'BLUE' ? 'Blue' : g.winner === 'RED' ? 'Red' : g.winner);
 }
 
 export interface HistoryRow { gameId: string; ring?: string; no: string; title: string; sub: string; winner: string | null; tag: Tag }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { historyDetail, historyList, overview, results, roundsList } from './__fixtures__/chief';
-import { auditLines, historyRow, outcomeTag, overviewCards, resultsView, roundsView } from './chiefView';
+import type { HistoryGame } from '../api/types';
+import { auditLines, historyRow, outcomeTag, overviewCards, resultsView, roundsView, winnerName } from './chiefView';
 
 test('ring cards: state, game line, progress, people', () => {
   const [a, d, e] = overviewCards(overview, 'D');
@@ -58,4 +59,17 @@ test('results table: tags, cut, confirm button and footer', () => {
   const done = resultsView({ ...results, confirmed: true, rows: results.rows.map((r, i) => ({ ...r, qualified: i < 2 })) }, 'CHIEF');
   assert.deepEqual([done.showConfirm, done.footer?.tone, done.rows[0].tag?.label, done.rows[2].tag?.label], [false, 'ok', 'Qualified', 'Out']);
   assert.deepEqual([resultsView({ ...results, qualifyCount: null }, 'CHIEF').cut, resultsView({ ...results, free: true }, 'CHIEF').partLabel], ['No cut line (final)', 'Tech']);
+});
+
+test('winner: when the feed lists two athletes in the winning corner, the one ranked 1 wins', () => {
+  // UAT 28 Nov, Ring E final: the server joined both semi-final athletes into the red corner.
+  const g: HistoryGame = {
+    gameId: 'g-6', gameNo: 6, kind: 'PK', outcome: 'RELEASED', winner: 'RED', label: 'A vs B vs C',
+    athletes: [
+      { corner: 'BLUE', entryId: 1, name: 'SAMPLE BLUE', team: 'T', result: { total: '9.5667', rank: 2 } },
+      { corner: 'RED', entryId: 2, name: 'SEMI LOSER', team: 'T', result: { total: '9.3000', rank: 2 } },
+      { corner: 'RED', entryId: 3, name: 'SEMI WINNER', team: 'T', result: { total: '9.7000', rank: 1 } },
+    ],
+  };
+  assert.equal(winnerName(g), 'SEMI WINNER');
 });
