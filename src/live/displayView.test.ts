@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { displayIdle, displayLive } from './__fixtures__/chief';
+import { displayIdle, displayLive, displayServerLive, displayServerResult } from './__fixtures__/chief';
 import { buildDisplayView } from './displayView';
 
 test('live clock: game, both corners, ticking clock, next game', () => {
@@ -27,4 +27,15 @@ test('call-up and idle', () => {
   assert.equal(buildDisplayView({ ...displayLive, mode: 'CALLUP' }, 0).modeLabel, 'Call-up');
   const idle = buildDisplayView(displayIdle, 0);
   assert.deepEqual([idle.idle, idle.showResult, idle.next, idle.clock.text], [true, false, null, '--:--']);
+});
+
+test('server shape: category object, form name from forms, result total from final', () => {
+  const v = buildDisplayView(displayServerLive, 0);
+  assert.equal(v.title, 'Mixed Paired · Cadet (13 tahun - 14 tahun) · Mixed');
+  assert.equal(v.sub, 'Quarter Final · Form 1 · Taegeuk 1');
+  assert.equal(v.next, '2 · NEXT A vs NEXT B');
+  const r = buildDisplayView(displayServerResult, 0);
+  assert.equal(r.showResult, true);
+  assert.equal(r.result?.title, '3 · RECOGNIZED INDIVIDUAL LELAKI · Junior (15 tahun – 17 tahun) · Male');
+  assert.deepEqual(r.result?.athletes.map((a) => [a.name, a.total, a.rank]), [['SAMPLE SOLO', '8.45', '3']]);
 });

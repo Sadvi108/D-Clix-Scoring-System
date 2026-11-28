@@ -97,3 +97,26 @@ export const displayLive: DisplayFeed = {
   },
 };
 export const displayIdle: DisplayFeed = { ring: 'A', mode: 'LIVECLOCK', current: null, next: null, lastResult: null };
+
+// GET /display/{key} as the UAT server sends it (28 Nov, rings E and D; names replaced): the
+// category is an object, the form name sits in `forms`, results carry `final` and no label.
+export const displayServerLive: DisplayFeed = {
+  ring: 'E', mode: 'CALLUP',
+  current: {
+    gameId: 'g-1', gameNo: 1, kind: 'PK', stage: 'SCORING_OPEN', formNo: 1, roundName: 'Quarter Final',
+    category: { event: 'POOMSAE MIXED PAIR', name: 'Mixed Paired', ageGroup: 'Cadet (13 tahun - 14 tahun)', gender: 'Mixed' },
+    athletes: [{ corner: 'BLUE', entryId: 7001, name: 'SAMPLE BLUE', team: 'TEAM BLUE' }, { corner: 'RED', entryId: 7002, name: 'SAMPLE RED', team: 'TEAM RED' }],
+    clock: { state: 'RUNNING', running: true, plannedSec: 90, elapsedMs: 20000, remainingMs: 70000, timeUp: false },
+    forms: [{ formNo: 1, name: 'Taegeuk 1', sent: false }], formCount: 1,
+  },
+  next: { gameId: 'g-2', gameNo: 2, label: 'NEXT A vs NEXT B', athletes: [] },
+  lastResult: null,
+};
+export const displayServerResult: DisplayFeed = {
+  ring: 'D', mode: 'RESULT', current: null, next: null,
+  lastResult: {
+    gameId: 'g-3', gameNo: 3, kind: 'CUTOFF', roundName: null, winner: null,
+    category: { event: 'POOMSAE INDIVIDUAL', name: 'RECOGNIZED INDIVIDUAL LELAKI', ageGroup: 'Junior (15 tahun – 17 tahun)', gender: 'Male' },
+    athletes: [{ corner: 'SOLO', name: 'SAMPLE SOLO', team: 'TEAM SOLO', final: '8.45', rank: 3 }],
+  },
+};

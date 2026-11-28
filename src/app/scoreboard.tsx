@@ -164,9 +164,10 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
       )}
 
       <View style={[styles.foot, { backgroundColor: c.surface, borderTopColor: c.hairline }]}>
-        <Txt v="overline" color="inkMuted">{v.showResult && v.result ? `Result · ${v.result.title}` : v.next && !v.idle ? `Next: ${v.next}` : ''}</Txt>
-        <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: 40, lineHeight: 42 }}>{v.idle ? '' : v.clock.text}</Txt>
-        <Txt v="overline" color={lost ? 'alertText' : 'inkMuted'}>{lost ? 'Reconnecting…' : v.modeLabel}</Txt>
+        {/* A long "next" line truncates; the clock and the mode label keep their room. */}
+        <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{v.showResult && v.result ? `Result · ${v.result.title}` : v.next && !v.idle ? `Next: ${v.next}` : ''}</Txt>
+        <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: 40, lineHeight: 42, flexShrink: 0 }}>{v.idle ? '' : v.clock.text}</Txt>
+        <Txt v="overline" color={lost ? 'alertText' : 'inkMuted'} numberOfLines={1} style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>{lost ? 'Reconnecting…' : v.modeLabel}</Txt>
       </View>
     </SafeAreaView>
   );

@@ -331,26 +331,33 @@ export interface RoundResults {
 export interface QualifyResult { outcome: string; qualified: number; results: RoundResults | null }
 
 // ---- Public display feed (no sign-in) ----
+/** The server sends the category as an object; older samples had a plain line. */
+export interface DisplayCategory { event?: string | null; name: string; ageGroup?: string | null; gender?: string | null }
 export interface DisplayGame {
   gameId?: string;
   gameNo: number | string;
   kind?: 'PK' | 'CUTOFF';
   label?: string | null;
   roundName?: string | null;
-  category?: string | null;
+  category?: string | DisplayCategory | null;
   formNo?: number | null;
   formName?: string | null;
+  forms?: { formNo: number; name: string; sent?: boolean }[];
+  formCount?: number;
   athletes?: Athlete[];
   clock?: Clock | null;
   stage?: Stage;
   waiting?: string | null;
 }
-export interface DisplayResultAthlete { corner: Corner; name: string; team?: string | null; total?: string | null; accuracy?: string | null; presentation?: string | null; rank?: number | null }
-export interface DisplayResult { gameNo?: number | string; label?: string | null; kind?: 'PK' | 'CUTOFF'; winner?: Corner | null; athletes?: DisplayResultAthlete[] }
+export interface DisplayResultAthlete { corner: Corner; name: string; team?: string | null; total?: string | null; final?: string | null; accuracy?: string | null; presentation?: string | null; rank?: number | null }
+export interface DisplayResult {
+  gameId?: string; gameNo?: number | string; label?: string | null; kind?: 'PK' | 'CUTOFF'; winner?: Corner | null;
+  category?: string | DisplayCategory | null; roundName?: string | null; athletes?: DisplayResultAthlete[];
+}
 export interface DisplayFeed {
   ring: string;
   mode: DisplayMode;
   current: DisplayGame | null;
-  next: { gameNo: number | string; label: string } | null;
+  next: { gameId?: string; gameNo: number | string; label?: string | null; athletes?: Athlete[] } | null;
   lastResult: DisplayResult | null;
 }
