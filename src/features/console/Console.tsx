@@ -188,16 +188,24 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
         connection={v.conn ? 'online' : 'offline'}
         compact={!wide}
       />
-      <ScrollView contentContainerStyle={[styles.body, { flexDirection: wide ? 'row' : 'column' }]}>
-        {wide ? queue : null}
-        <View style={{ flex: 1, gap: space[3], minWidth: 0 }}>
-          {!v.conn ? <Notice text="Offline. Actions are paused until the connection returns." /> : null}
-          <Notice text={error} tone="alert" />
-          <Notice text={notice} tone="ok" />
-          {main}
-        </View>
-        {!wide ? queue : null}
-      </ScrollView>
+      <View style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={[styles.body, { flexDirection: wide ? 'row' : 'column' }]}>
+          {wide ? queue : null}
+          <View style={{ flex: 1, gap: space[3], minWidth: 0 }}>
+            {!v.conn ? <Notice text="Offline. Actions are paused until the connection returns." /> : null}
+            <Notice text={error} tone="alert" />
+            {main}
+          </View>
+          {!wide ? queue : null}
+        </ScrollView>
+        {/* "Start done", "Released"…: floats over the page and takes no space, so the buttons do not
+            jump when it goes away (a tap aimed at Resume must not land on Stop game). */}
+        {notice ? (
+          <View pointerEvents="none" style={{ position: 'absolute', top: space[3], left: space[4], right: space[4] }}>
+            <Notice text={notice} tone="ok" />
+          </View>
+        ) : null}
+      </View>
       {seatTile ? <SeatSheet v={v} run={run} ask={ask} onClose={() => setSeatNo(null)} seat={seatTile} /> : null}
       {sheet === 'walkover' ? <WalkoverSheet {...sheetCtx} /> : null}
       {sheet === 'noshow' ? <NoShowSheet {...sheetCtx} /> : null}
