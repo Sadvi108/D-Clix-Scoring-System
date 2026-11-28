@@ -91,10 +91,14 @@ export function buildJudgeView(i: JudgeViewInput): JudgeView {
   const hong = cur ? side('RED') : null;
   const missing = i.sheet ? missingItems(i.sheet, [chung, hong].filter((s): s is SideView => !!s).map((s) => s.local)) : 0;
 
-  const mode: JudgeMode = !st ? 'loading' : !cur ? 'standby' : cur.method === 'OTHER' ? 'other'
-    : cur.free || (i.sheet?.sections[0]?.items?.length ?? 0) > 0 ? 'freestyle' : cur.kind === 'PK' ? 'pk' : 'cutoff';
-
+  // The sheet of the current form decides (a cut-off game can mix Freestyle and Recognized forms);
+  // the game's `free` flag only stands in until that sheet has loaded.
   const formNo = cur?.formNo ?? 1;
+  const sheetNow = i.sheet && i.sheet.formNo === formNo ? i.sheet : null;
+  const isFree = sheetNow ? (sheetNow.sections[0]?.items?.length ?? 0) > 0 : !!cur?.free;
+  const mode: JudgeMode = !st ? 'loading' : !cur ? 'standby' : cur.method === 'OTHER' ? 'other'
+    : isFree ? 'freestyle' : cur.kind === 'PK' ? 'pk' : 'cutoff';
+
   const ev = i.lastEvent && cur && i.lastEvent.job.gameId === cur.gameId && i.lastEvent.job.formNo === formNo ? i.lastEvent : null;
   const sent = !!cur?.my?.sent || (ev?.kind === 'sent' && i.lastEventAt >= i.stateAt);
   const failed = !sent && !i.queued && ev?.kind === 'rejected';

@@ -151,3 +151,15 @@ test('UAT Freestyle sheet: accuracy-target keys stay tappable until the items ar
   const all = { T_HJ: 0, T_JK: 0, T_TN: 0, T_CK: 0, T_AC: 0, T_BA: 0, P_CR: 1, P_HA: 1, P_EE: 1, P_MC: 1 };
   assert.equal(buildJudgeView(input(freestyleCurrent, { sheet }, { SOLO: { ded: {}, items: all } })).chung?.can.FS_03, false);
 });
+
+test('mode follows the sheet of the current form, not the game-wide free flag', () => {
+  // Freestyle first, then a Recognized form in the same cut-off game (call sheet ring A).
+  const mixed: Current = { ...freestyleCurrent, formNo: 2, forms: [{ formNo: 1, name: 'Freestyle Poomsae' }, { formNo: 2, name: 'Form 3' }] };
+  assert.equal(buildJudgeView(input(mixed, { sheet: { ...recognizedSheet, formNo: 2 } })).mode, 'cutoff');
+  // Recognized first, then Freestyle (ring B): free flag off, the sheet has items.
+  const reversed: Current = { ...cutoffCurrent, free: false, formNo: 2 };
+  assert.equal(buildJudgeView(input(reversed, { sheet: { ...freestyleSheet, formNo: 2 } })).mode, 'freestyle');
+  // A sheet of another form (still loading the new one) does not decide; the free flag does.
+  assert.equal(buildJudgeView(input(mixed, { sheet: { ...recognizedSheet, formNo: 1 } })).mode, 'freestyle');
+  assert.equal(buildJudgeView(input(mixed, { sheet: null })).mode, 'freestyle');
+});
