@@ -29,7 +29,9 @@ export function ChiefShell({ tab, children }: { tab: ChiefTab; children: ReactNo
     return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator /></View>;
   }
   if (sess.status === 'signedOut' || !sess.profile) return <Redirect href="/sign-in" />;
-  if (sess.profile.role !== 'CHIEF') return <Redirect href={homeFor(sess.profile)} />;
+  // The operator also has History and Rounds / Results (as in the portal); All rings is the chief's.
+  const allowed = sess.profile.role === 'CHIEF' || (sess.profile.role === 'OPERATOR' && tab !== 'rings');
+  if (!allowed) return <Redirect href={homeFor(sess.profile)} />;
   return (
     <ThemeProvider name="daylight">
       <StatusBar style="dark" />
@@ -47,9 +49,10 @@ function Frame({ tab, children }: { tab: ChiefTab; children: ReactNode }) {
   const link = useLinkPill();
   const p = useSession().profile;
   const [menu, setMenu] = useState(false);
+  const chief = p?.role === 'CHIEF';
   const nav = (
     <View style={[styles.nav, !wide && { paddingHorizontal: space[4], paddingBottom: space[2] }]} accessibilityRole="tablist">
-      {TABS.map((t) => {
+      {TABS.filter((t) => chief || t.id !== 'rings').map((t) => {
         const on = t.id === tab;
         return (
           <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => router.dismissTo(t.href)}
@@ -65,12 +68,12 @@ function Frame({ tab, children }: { tab: ChiefTab; children: ReactNode }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right']}>
       <View style={[styles.head, { backgroundColor: c.surface, borderBottomColor: c.hairline }]}>
         <View style={styles.bar}>
-          <Pressable onPress={() => router.dismissTo(p?.ring ? '/referee' : '/rings')} accessibilityRole="button" accessibilityLabel="Back to the ring console" hitSlop={8}
+          <Pressable onPress={() => router.dismissTo(p?.ring ? (chief ? '/referee' : '/operator') : '/rings')} accessibilityRole="button" accessibilityLabel="Back to the ring console" hitSlop={8}
             style={({ pressed }) => [styles.round, { borderColor: c.hairline, backgroundColor: pressed ? c.surfaceRaised : 'transparent' }]}>
             <Icon name="menu" size={20} />
             {wide ? <Txt v="label">Console</Txt> : null}
           </Pressable>
-          <Txt v="title" style={{ fontSize: wide ? 22 : 18 }}>Chief referee</Txt>
+          <Txt v="title" style={{ fontSize: wide ? 22 : 18 }}>{chief ? 'Chief referee' : 'Ring operator'}</Txt>
           {wide ? nav : <View style={{ flex: 1 }} />}
           {wide ? <RuleBadge tone="draft" label="UAT" /> : null}
           <StatusPill status={link} compact={!wide} />

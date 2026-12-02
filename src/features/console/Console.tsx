@@ -2,7 +2,7 @@
 // `ConsoleBody` is purely presentational so the dev preview can render it from fixtures.
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Athlete, Corner, DisplayLink, DisplayMode, QueueGame } from '@/api/types';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
@@ -83,21 +83,28 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
     const winner = part === 'prev' && q.winner ? q.athletes?.find((a) => a.corner === q.winner)?.name ?? CORNER_NAME[q.winner] : null;
     const bad = q.outcome === 'WITHDRAWN' || q.outcome === 'NO_SHOW' || q.outcome === 'DISQUALIFIED';
     return (
-      <View key={q.gameId} style={[styles.q, { borderColor: part === 'now' ? c.gold : c.hairline, backgroundColor: part === 'now' ? c.goldSoft : part === 'prev' ? 'transparent' : c.surfaceRaised }]}>
+      // A finished game opens its History page (referee figures, taps, audit).
+      <Pressable key={q.gameId} disabled={part !== 'prev'} accessibilityRole={part === 'prev' ? 'button' : undefined}
+        onPress={() => router.push({ pathname: '/chief/game/[id]', params: v.ring ? { id: q.gameId, ring: v.ring } : { id: q.gameId } })}
+        style={({ pressed }) => [styles.q, { borderColor: part === 'now' ? c.gold : c.hairline, backgroundColor: part === 'now' ? c.goldSoft : pressed ? c.surfaceRaised : part === 'prev' ? 'transparent' : c.surfaceRaised }]}>
         <Txt v="scoreMd" color={part === 'prev' ? 'inkMuted' : 'ink'} style={{ width: 52, fontSize: 20 }}>{q.gameNo}</Txt>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt v="label" numberOfLines={1}>{q.label}</Txt>
           {winner ? <Txt v="caption" numberOfLines={1} style={{ fontSize: 11 }}>Winner: {winner}</Txt> : q.roundName ? <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: 11 }}>{q.roundName}</Txt> : null}
         </View>
         {tag ? <Txt v="overline" color={bad ? 'alertText' : tag === 'Released' ? 'okText' : part === 'now' ? 'goldText' : 'inkMuted'} style={{ fontSize: 10 }}>{tag}</Txt> : null}
-      </View>
+      </Pressable>
     );
   };
   const section = (label: string) => <Txt v="overline" color="inkMuted" style={{ fontSize: 10, marginTop: 4 }}>{label}</Txt>;
 
   const queue = (
     <Panel style={{ width: wide ? 340 : undefined, flexShrink: 0 }}>
-      {v.role === 'CHIEF' ? <Button label="All rings" icon="menu" variant="secondary" block onPress={() => router.push('/chief')} /> : null}
+      <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+        {v.role === 'CHIEF' ? <Button label="All rings" icon="menu" variant="secondary" onPress={() => router.push('/chief')} style={{ flexGrow: 1 }} /> : null}
+        <Button label="History" icon="list" variant="secondary" onPress={() => router.push('/chief/history')} style={{ flexGrow: 1 }} />
+        <Button label="Results" icon="award" variant="secondary" onPress={() => router.push('/chief/rounds')} style={{ flexGrow: 1 }} />
+      </View>
       <View style={styles.ph}><Txt v="overline" color="inkMuted">{v.ring ? `Ring ${v.ring}` : 'Ring'} queue</Txt></View>
       {v.queue.previous.length ? <>{section('Previous')}{v.queue.previous.slice(0, 4).map((q) => queueRow(q, 'prev'))}</> : null}
       {v.queue.now ? <>{section('Now')}{queueRow(v.queue.now, 'now')}</> : null}
