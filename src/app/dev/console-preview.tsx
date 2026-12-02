@@ -31,7 +31,14 @@ export default function ConsolePreview() {
 
   const base = game === 'pk' ? pkOpCurrent : game === 'none' ? null : cutoffOpCurrent;
   const state = opState(base, base ? STAGE_PATCH[stage] : {});
-  const review: Review | null = game === 'pk' ? pkReview : game === 'tie' ? tieReview : game === 'cutoff' ? cutoffReview : null;
+  const baseReview: Review | null = game === 'pk' ? pkReview : game === 'tie' ? tieReview : game === 'cutoff' ? cutoffReview : null;
+  // Sample deduction taps on the first referee of each athlete (the fixtures have none).
+  const review: Review | null = baseReview && {
+    ...baseReview,
+    forms: baseReview.forms.map((f) => ({ ...f, athletes: f.athletes.map((a) => ({ ...a, judges: a.judges.map((j, k) => (k === 0 ? {
+      ...j, taps: { rows: [{ label: 'Major', value: 0.3, counted: 1, taps: 2, undos: 1 }, { label: 'Minor', value: 0.1, counted: 2, taps: 2, undos: 0 }], totalCounted: 3, totalTaps: 4, totalUndos: 1 },
+    } : j)) })) })),
+  };
   const v = buildConsoleView({ state, review, role, conn: true, sinceRecvMs: 0 });
   const run = async (label: string) => { setNotice(`Preview only: ${label} not sent`); };
 
