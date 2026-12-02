@@ -84,3 +84,11 @@ test('no-show only before any form; withdraw also between forms and until a refe
   assert.equal(buildConsoleView(input()).actions.withdraw, undefined); // a referee has sent
   assert.equal(buildConsoleView(input({ state: opState(pkOpCurrent, mat) })).actions.withdraw, undefined); // PK: walkover instead
 });
+
+test('a PK tie: the chief may also order a rematch, on the forms of the game', () => {
+  const tiePk = { ...pkReview, pk: { ...pkReview.pk!, suggested: 'TIE' as const } };
+  const st = opState(pkOpCurrent, { stage: 'JUDGES_SENT', scoringOpen: false });
+  assert.deepEqual(buildConsoleView(input({ state: st, review: tiePk, role: 'CHIEF' })).declare?.rematchForms, [{ formNo: 1, name: 'Keumgang' }]);
+  assert.equal(buildConsoleView(input({ state: st, review: tiePk })).declare?.rematchForms, null);
+  assert.equal(buildConsoleView(input({ state: st, review: pkReview, role: 'CHIEF' })).declare?.rematchForms, null);
+});

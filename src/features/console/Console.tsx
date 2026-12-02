@@ -151,7 +151,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       {v.mode === 'game' ? (
         <>
           <TiePanel v={v} busy={busy} onWinner={() => setSheet('winner')} onRematch={() => setSheet('rematch')} />
-          <ActionsPanel v={v} run={run} ask={ask} busy={busy} onWalkover={() => setSheet('walkover')} onMore={() => setSheet('more')} onForms={() => setSheet('forms')} />
+          <ActionsPanel v={v} run={run} ask={ask} busy={busy} onWalkover={() => setSheet('walkover')} onMore={() => setSheet('more')} onForms={() => setSheet('forms')} onRematch={() => setSheet('rematch')} />
         </>
       ) : null}
       {v.mode === 'game' || v.mode === 'empty' ? (

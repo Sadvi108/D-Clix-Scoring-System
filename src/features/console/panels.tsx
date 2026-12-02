@@ -215,8 +215,8 @@ export function Provisional({ v }: { v: ConsoleView }) {
 }
 
 /** Release, declare, walkover, no-show, forms and more actions. */
-export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms }: {
-  v: ConsoleView; run: RunFn; ask: AskFn; busy: boolean; onWalkover: () => void; onMore: () => void; onForms: () => void;
+export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, onRematch }: {
+  v: ConsoleView; run: RunFn; ask: AskFn; busy: boolean; onWalkover: () => void; onMore: () => void; onForms: () => void; onRematch: () => void;
 }) {
   const act = v.actions;
   const gameId = v.gameId;
@@ -264,12 +264,20 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms }:
       {act.declare && v.declare?.waitForChief ? (
         <Txt v="label" color="goldText">Tie: waiting for the chief referee</Txt>
       ) : act.declare ? (
+        <>
+        {v.declare?.rematchForms ? (
+          <View style={[styles.cols, { alignItems: 'center' }]}>
+            <Txt v="label" color="goldText" style={{ flex: 1, minWidth: 220 }}>Tie: choose the winner (chief referee only)</Txt>
+            <Button label="Order a rematch" variant="secondary" disabled={busy || !v.declare.rematchForms.length} onPress={onRematch} />
+          </View>
+        ) : null}
         <View style={styles.cols}>
           {([['BLUE', blue], ['RED', red]] as const).map(([corner, a]) => (
             <Button key={corner} variant={corner === 'BLUE' ? 'chung' : 'hong'} size="lg" disabled={busy || !a}
               label={`Declare ${a?.name ?? corner}${v.declare?.suggested === corner ? ' ★' : ''}`} onPress={() => declare(corner)} style={{ flex: 1, minWidth: 200 }} />
           ))}
         </View>
+        </>
       ) : null}
       <View style={styles.cols}>
         {act.release ? <Button label={act.release.label} icon="check" disabled={busy} onPress={release} /> : null}

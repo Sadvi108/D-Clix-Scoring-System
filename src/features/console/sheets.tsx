@@ -118,9 +118,10 @@ export function TieSheet({ v, run, ask, onClose, mode }: SheetCtx & { mode: 'WIN
   const [formNo, setFormNo] = useState<number | null>(null);
   const gameId = v.gameId;
   const tie = v.tie;
-  if (!gameId || !tie) return null;
-  const athletes = tie.athletes ?? [];
-  const forms = tie.forms ?? [];
+  // A PK tie has no tie block in the review: the rematch goes on one of the game's forms.
+  if (!gameId || (!tie && !(mode === 'REMATCH' && v.declare?.rematchForms))) return null;
+  const athletes = tie?.athletes ?? [];
+  const forms = tie?.forms ?? v.declare?.rematchForms ?? [];
   const chosen = athletes.find((a) => a.entryId === entryId);
   return (
     <CenterSheet title={mode === 'WINNER' ? 'Choose the winner' : 'Order a rematch'} onClose={onClose}>

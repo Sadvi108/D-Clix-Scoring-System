@@ -42,7 +42,8 @@ export interface ConsoleView {
   clock: ClockView;
   athletes: Athlete[];
   actions: Partial<Record<ConsoleAction, { label: string }>>;
-  declare: { suggested: 'BLUE' | 'RED' | 'TIE' | 'NONE' | null; waitForChief: boolean } | null;
+  /** `rematchForms`: a PK tie, chief only — the forms a rematch may be ordered on (portal Dec 2026). */
+  declare: { suggested: 'BLUE' | 'RED' | 'TIE' | 'NONE' | null; waitForChief: boolean; rematchForms: { formNo: number; name?: string }[] | null } | null;
   seats: SeatTile[];
   sentCount: number;
   seatCount: number;
@@ -102,7 +103,9 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
   }
 
   const suggested = i.review?.pk?.suggested ?? null;
-  const declare = actions.declare ? { suggested, waitForChief: suggested === 'TIE' && i.role !== 'CHIEF' } : null;
+  const pkTieChief = suggested === 'TIE' && i.role === 'CHIEF';
+  const rematchForms = pkTieChief ? (i.review?.tie?.forms ?? cur?.forms ?? []).map((f) => ({ formNo: f.formNo, name: f.name })) : null;
+  const declare = actions.declare ? { suggested, waitForChief: suggested === 'TIE' && i.role !== 'CHIEF', rematchForms } : null;
 
   const seatsRaw = st?.seats ?? [];
   const seats: SeatTile[] = seatsRaw.map((s) => {
