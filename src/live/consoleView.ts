@@ -173,6 +173,6 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     reviewForms: i.review?.forms ?? [],
     tie: tieState && tieState.state !== 'NONE' ? { ...tieState, canDecide: i.role === 'CHIEF' && tieState.state === 'OPEN' } : null,
     queue: { previous: [...(st?.previous ?? [])].reverse(), now: cur ? (st?.queue ?? []).find((g) => g.gameId === cur.gameId) ?? { gameId: cur.gameId, gameNo: cur.gameNo, label: cur.athletes.map((a) => a.name).join(' vs '), stage: cur.stage } : null, next: st?.next ?? (st?.queue ?? []).filter((g) => g.gameId !== cur?.gameId) },
-    display: st?.display?.mode ?? 'CALLUP',
+    display: st?.display?.mode ?? 'AUTO',
   };
 }

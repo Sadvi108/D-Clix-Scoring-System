@@ -4,7 +4,7 @@
 
 export type Role = 'JUDGE' | 'OPERATOR' | 'CHIEF';
 export type Corner = 'SOLO' | 'BLUE' | 'RED';
-export type DisplayMode = 'CALLUP' | 'LIVECLOCK' | 'RESULT';
+export type DisplayMode = 'AUTO' | 'CALLUP' | 'LIVECLOCK' | 'RESULT';
 export type Stage =
   | 'QUEUED' | 'ON_MAT' | 'SCORING_OPEN' | 'JUDGES_SENT' | 'WITH_CHIEF' | 'RELEASED'
   | 'WITHDRAWN' | 'NO_SHOW' | 'DISQUALIFIED' | (string & {});
@@ -384,11 +384,28 @@ export interface DisplayGame {
   clock?: Clock | null;
   stage?: Stage;
   waiting?: string | null;
+  /** Figures of the forms already public (PK boards). */
+  scores?: DisplayFormScores[];
+  released?: DisplayReleased | null;
+  winner?: Corner | null;
+  tie?: string | null;
 }
+/** One referee's figures on the venue board (struck out when not counted). */
+export interface DisplayJudge { seat: number; acc?: string | null; pres?: string | null; total?: string | null; counted?: boolean; accCounted?: boolean; presCounted?: boolean }
+export interface DisplayFormAthlete { corner?: Corner; name: string; team?: string | null; average?: string | null; penalty?: string | null; judges: DisplayJudge[] }
+/** The public figures of one form: every referee of every athlete. */
+export interface DisplayFormScores { formNo: number; name?: string | null; free?: boolean; athletes: DisplayFormAthlete[] }
+/** A form just released (AUTO mode shows its result for a while); `agoMs` = how long ago. */
+export interface DisplayReleased extends DisplayFormScores { agoMs?: number | null }
+export interface DisplayOutcome { gameNo: number | string; outcome: string; winner?: Corner | null; category?: string | DisplayCategory | null; athletes?: { corner?: Corner; name: string }[]; agoMs?: number | null }
+export interface DisplayRankRow { rank: number | null; name: string; team?: string | null; total?: string | null; qualified?: boolean; status?: string | null; latest?: boolean; gap?: boolean }
+export interface DisplayRanking { gameNo?: number | string; status: 'PROGRESS' | 'FINAL' | 'TIE' | (string & {}); roundName?: string | null; category?: string | DisplayCategory | null; done: number; total: number; rows: DisplayRankRow[]; agoMs?: number | null }
 export interface DisplayResultAthlete { corner: Corner; name: string; team?: string | null; total?: string | null; final?: string | null; accuracy?: string | null; presentation?: string | null; rank?: number | null }
 export interface DisplayResult {
   gameId?: string; gameNo?: number | string; label?: string | null; kind?: 'PK' | 'CUTOFF'; winner?: Corner | null;
   category?: string | DisplayCategory | null; roundName?: string | null; athletes?: DisplayResultAthlete[];
+  forms?: DisplayFormScores[];
+  agoMs?: number | null;
 }
 export interface DisplayFeed {
   ring: string;
@@ -396,4 +413,8 @@ export interface DisplayFeed {
   current: DisplayGame | null;
   next: { gameId?: string; gameNo: number | string; label?: string | null; athletes?: Athlete[] } | null;
   lastResult: DisplayResult | null;
+  tournament?: string | null;
+  swapCorners?: boolean;
+  lastOutcome?: DisplayOutcome | null;
+  ranking?: DisplayRanking | null;
 }

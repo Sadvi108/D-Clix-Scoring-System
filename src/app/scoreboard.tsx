@@ -5,12 +5,13 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import { toggleSides, usePkSides } from '@/features/judge/sideLayout';
 import { api } from '@/live';
-import { buildDisplayView, type DisplayAthlete, type DisplayResultLine } from '@/live/displayView';
+import { BoardBodyView } from '@/features/board/BoardBody';
+import { buildBoardScreen } from '@/live/boardScreen';
 import { asyncStorageKV } from '@/live/kvAsync';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
@@ -61,8 +62,6 @@ function KeyForm({ onKey, note }: { onKey: (k: string) => void; note?: string })
 function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void; onForget: () => void }) {
   const router = useRouter();
   const { c } = useTheme();
-  const { width, height } = useWindowDimensions();
-  const big = width > 900;
   const { left } = usePkSides();
   const { data, error, at } = usePolled(async () => {
     try {
@@ -74,56 +73,29 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
     }
   }, 1500, [tvKey]);
   const [now, setNow] = useState(() => Date.now());
-  // Same running flag as the clock text (a break counts down with running: false on the feed).
-  const running = !!data && buildDisplayView(data, 0).clock.running;
+  // AUTO moves between screens as time passes (form result, game result, ranking), and clocks count:
+  // re-render four times a second while there is a feed.
   const failing = !!error;
   useEffect(() => {
-    if (!running && !failing) return;
+    if (!data && !failing) return;
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
-  }, [running, failing]);
+  }, [data, failing]);
   const gone = !!error && /not.?found|NOT_FOUND/i.test(error);
   useEffect(() => { if (gone) onGone(); }, [gone, onGone]);
   if (gone) return null;
   if (!data) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.ground, alignItems: 'center', justifyContent: 'center', gap: space[3] }}>
-        <Txt v="heading" color="inkMuted">{error ?? 'Connecting to the venue feed…'}</Txt>
+        <Txt v="heading" color="inkMuted">{error ?? 'Connecting…'}</Txt>
         <Button label="Change key" variant="secondary" onPress={onForget} />
       </SafeAreaView>
     );
   }
-  const v = buildDisplayView(data, Math.max(0, now - at));
-  const pk = v.kind === 'PK';
-  const athletes = pk && left === 'hong' ? [...v.athletes].reverse() : v.athletes;
-  const resultLines = v.result ? (v.result.kind === 'PK' && left === 'hong' ? [...v.result.athletes].reverse() : v.result.athletes) : [];
+  const sc = buildBoardScreen(data, Math.max(0, now - at));
+  const h = sc.header;
   const lost = !!error && now - at > 5000;
-
-  const plate = (a: DisplayAthlete, mirror: boolean) => {
-    const red = a.corner === 'RED';
-    return (
-      <View key={a.corner + a.name} style={[styles.half, { backgroundColor: red ? c.hongSoft : c.chungSoft, alignItems: mirror ? 'flex-end' : 'flex-start' }]}>
-        <View style={[styles.tag, { backgroundColor: red ? c.hong : c.chung }]}><Txt v="overline" color="#ffffff">{a.corner === 'SOLO' ? 'Athlete' : red ? 'HONG' : 'CHUNG'}</Txt></View>
-        <Txt v="title" numberOfLines={2} style={{ textTransform: 'uppercase', fontSize: big ? 40 : 26, lineHeight: big ? 46 : 32, textAlign: mirror ? 'right' : 'left' }}>{a.name}</Txt>
-        {a.team ? <Txt v="heading" color="inkMuted">{a.team}</Txt> : null}
-        {a.members?.length ? <Txt v="label" color="inkMuted">{a.members.join(' · ')}</Txt> : null}
-      </View>
-    );
-  };
-  const resultPlate = (a: DisplayResultLine, mirror: boolean) => {
-    const red = a.corner === 'RED';
-    return (
-      <View key={a.corner + a.name} style={[styles.half, { backgroundColor: red ? c.hongSoft : c.chungSoft, alignItems: mirror ? 'flex-end' : 'flex-start' }]}>
-        <View style={{ flexDirection: mirror ? 'row-reverse' : 'row', gap: 8, alignItems: 'center' }}>
-          <View style={[styles.tag, { backgroundColor: red ? c.hong : c.chung }]}><Txt v="overline" color="#ffffff">{a.corner === 'SOLO' ? 'Athlete' : red ? 'HONG' : 'CHUNG'}</Txt></View>
-          {a.winner ? <View style={[styles.tag, { backgroundColor: c.gold, flexDirection: 'row', gap: 4, alignItems: 'center' }]}><Icon name="flag" size={12} color={c.onGold} /><Txt v="overline" color="onGold">Winner</Txt></View> : null}
-          {a.rank ? <Txt v="label" color="inkMuted">Rank {a.rank}</Txt> : null}
-        </View>
-        <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: big ? 34 : 24 }}>{a.name}</Txt>
-        <Txt v="scoreHero" color="goldText" style={{ fontSize: big ? 88 : 56, lineHeight: big ? 90 : 58 }}>{a.total}</Txt>
-      </View>
-    );
-  };
+  const pkLike = sc.body.kind === 'boards' || sc.body.kind === 'pkResult' || ((sc.body.kind === 'live' || sc.body.kind === 'other') && sc.body.sides.length > 1);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right', 'bottom']}>
@@ -134,40 +106,26 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
             style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.surfaceRaised : 'transparent' })}>
             <Icon name="menu" size={22} color={c.inkMuted} />
           </Pressable>
-          <Txt v="label" color="inkMuted">Ring {v.ring}</Txt>
-          <Txt v="scoreLg" style={{ fontSize: 30 }}>{v.gameNo || '—'}</Txt>
+          <Txt v="label" color="inkMuted">Ring {h.ring}</Txt>
+          {h.gameNo ? <Txt v="scoreLg" style={{ fontSize: 30 }}>{h.gameNo}</Txt> : null}
+          {h.result ? <RuleBadge tone="draft" label="Result" /> : null}
         </View>
         <View style={{ flexShrink: 1, alignItems: 'center' }}>
-          <Txt v="title" numberOfLines={1}>{v.title}</Txt>
-          {v.sub ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{v.sub}</Txt> : null}
+          <Txt v="title" numberOfLines={1}>{h.category || h.tournament}</Txt>
+          <Txt v="caption" color="inkMuted" numberOfLines={1}>{[h.round, h.category ? h.tournament : null].filter(Boolean).join(' · ')}</Txt>
         </View>
         <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'center' }}>
-          {pk || v.result?.kind === 'PK' ? <Button icon="swap" variant="secondary" accessibilityLabel="Swap Chung and Hong sides" onPress={toggleSides} style={{ minHeight: 40, paddingHorizontal: 10 }} /> : null}
+          {pkLike ? <Button icon="swap" variant="secondary" accessibilityLabel="Swap Chung and Hong sides" onPress={toggleSides} style={{ minHeight: 40, paddingHorizontal: 10 }} /> : null}
           <RuleBadge tone="draft" label="UAT" />
         </View>
       </View>
 
-      {v.showResult ? (
-        <View style={[styles.halves, { flexDirection: resultLines.length > 1 && width > height ? 'row' : 'column' }]}>
-          {resultLines.map((a, i) => resultPlate(a, resultLines.length > 1 && i === 1))}
-        </View>
-      ) : v.idle ? (
-        <View style={styles.idle}>
-          <Txt v="scoreHero" style={{ fontSize: big ? 64 : 40, lineHeight: big ? 64 : 44, textAlign: 'center' }}>D-Clix Scoring System</Txt>
-          <Txt v="heading" color="inkMuted">Ring {v.ring} · waiting for the next game</Txt>
-          {v.next ? <Txt v="heading">Next: {v.next}</Txt> : null}
-        </View>
-      ) : (
-        <View style={[styles.halves, { flexDirection: athletes.length > 1 && width > height ? 'row' : 'column' }]}>
-          {athletes.map((a, i) => plate(a, athletes.length > 1 && i === 1))}
-        </View>
-      )}
+      <BoardBodyView body={sc.body} ring={h.ring} swap={left === 'hong'} />
 
       <View style={[styles.foot, { backgroundColor: c.surface, borderTopColor: c.hairline }]}>
-        {/* A long "next" line truncates; the clock and the mode label keep their room. */}
-        <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{v.showResult && v.result ? `Result · ${v.result.title}` : v.next && !v.idle ? `Next: ${v.next}` : ''}</Txt>
-        <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: 40, lineHeight: 42, flexShrink: 0 }}>{v.idle ? '' : v.clock.text}</Txt>
-        <Txt v="overline" color={lost ? 'alertText' : 'inkMuted'} numberOfLines={1} style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>{lost ? 'Reconnecting…' : v.modeLabel}</Txt>
+        {/* A long "next" line truncates; the mode label keeps its room. */}
+        <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{sc.next ?? 'No further game'}</Txt>
+        <Txt v="overline" color={lost ? 'alertText' : 'inkMuted'} numberOfLines={1} style={{ flexShrink: 0, textAlign: 'right' }}>{lost ? 'Reconnecting…' : sc.modeLabel}</Txt>
       </View>
     </SafeAreaView>
   );

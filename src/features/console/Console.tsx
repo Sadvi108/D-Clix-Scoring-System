@@ -50,6 +50,8 @@ function steps(stage: string) {
 const OUTCOME_TAG: Record<string, string> = { RELEASED: 'Released', WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show', DISQUALIFIED: 'DQ' };
 const CORNER_NAME: Record<Corner, string> = { BLUE: 'Blue', RED: 'Red', SOLO: '' };
 const DISPLAY: { value: DisplayMode; label: string }[] = [
+  // Auto: the venue board follows the ring by itself (call-up, clock, results, ranking).
+  { value: 'AUTO', label: 'Auto' },
   { value: 'CALLUP', label: 'Call-up' },
   { value: 'LIVECLOCK', label: 'Live clock' },
   { value: 'RESULT', label: 'Result' },
