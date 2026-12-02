@@ -124,14 +124,14 @@ function ClockBlock({ time, over, status, tone, formLine, big }: { time: string;
 }
 
 function Cards({ cards, wide }: { cards: BoardCard[]; wide: boolean }) {
-  return <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', gap: space[3] }}>{cards.map((cd, i) => <View key={i} style={{ flex: 1 }}><Card card={cd} /></View>)}</View>;
+  return <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[3] }}>{cards.map((cd, i) => <View key={i} style={wide ? { flex: 1 } : undefined}><Card card={cd} /></View>)}</View>;
 }
 
 function Card({ card }: { card: BoardCard }) {
   const { c } = useTheme();
   const tint = card.corner === 'RED' ? c.hongSoft : card.corner === 'BLUE' ? c.chungSoft : c.surface;
   const cell = (t: string, off: boolean, head = false) => (
-    <Txt v={head ? 'overline' : 'scoreMd'} color={head ? 'inkMuted' : off ? 'inkMuted' : 'ink'} style={[styles.cell, off && { textDecorationLine: 'line-through' }]}>{t}</Txt>
+    <Txt v={head ? 'overline' : 'scoreMd'} color={head ? 'inkMuted' : off ? 'inkMuted' : 'ink'} style={[head ? styles.headCell : styles.cell, off && { textDecorationLine: 'line-through' }]}>{t}</Txt>
   );
   return (
     <View style={[styles.card, { backgroundColor: tint, borderColor: card.win ? c.gold : c.hairline, borderWidth: card.win ? 2 : 1 }]}>
@@ -139,7 +139,7 @@ function Card({ card }: { card: BoardCard }) {
       {card.sub ? <Txt v="label" color="inkMuted" numberOfLines={1}>{card.sub}</Txt> : null}
       <View style={styles.trow}>{cell('J', false, true)}{cell(card.accHead, false, true)}{cell('PRES', false, true)}</View>
       {card.judges.map((j) => <View key={j.seat} style={[styles.trow, { borderTopWidth: 1, borderTopColor: c.hairline }]}>{cell(j.seat, false)}{cell(j.acc, j.accOff)}{cell(j.pres, j.presOff)}</View>)}
-      <View style={[styles.trow, { borderTopWidth: 2, borderTopColor: c.hairline }]}>{cell('Ø', false, true)}{cell(card.aa, false)}{cell(card.ap, false)}</View>
+      <View style={[styles.trow, { borderTopWidth: 2, borderTopColor: c.hairline }]}>{cell('Avg', false, true)}{cell(card.aa, false)}{cell(card.ap, false)}</View>
       <View style={styles.rowBetween}>
         <Txt v="overline" color="inkMuted">Total</Txt>
         <Txt v="scoreHero" color="goldText" style={{ fontSize: 40, lineHeight: 44 }}>{card.tot}</Txt>
@@ -181,6 +181,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
   card: { borderRadius: radius.md, padding: space[3], gap: 4 },
   trow: { flexDirection: 'row', alignItems: 'center', minHeight: 34 },
-  cell: { flex: 1, textAlign: 'center', fontSize: 22 },
+  cell: { flex: 1, textAlign: 'center', fontSize: 22, lineHeight: 28 },
+  headCell: { flex: 1, textAlign: 'center' },
   rk: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radius.sm, borderWidth: 1 },
 });
