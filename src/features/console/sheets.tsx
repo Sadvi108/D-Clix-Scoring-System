@@ -192,6 +192,7 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
   const [perfId, setPerfId] = useState<number | null>(null);
   const [typeCode, setTypeCode] = useState<string | null>(null);
   const [pick, setPick] = useState<'dq' | 'reinstate' | null>(null);
+  const [who, setWho] = useState<'RESTART' | 'REPERFORM' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   if (!gameId) return null;
   if (!o) return <CenterSheet title="More actions" onClose={onClose}><Loading error={error} /></CenterSheet>;
@@ -204,8 +205,8 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
   const type = types.find((t) => t.code === typeCode) ?? null;
   const pens = o.performances.flatMap((p) => p.penalties.map((x) => ({ p, x })));
   const formNo = o.formNo ?? live[0]?.formNo ?? v.formNo;
-  const rule = live[0] ? o.rules[String(live[0].ruleSetId)] ?? null : null;
-  const used = live.reduce((m, p) => Math.max(m, p.restartsUsed), 0);
+  // Athletes performing the open form: with two on the mat, restart / re-perform ask which one.
+  const running = live.filter((p) => p.formNo === formNo && ['OPEN', 'SUBMITTED', 'FINALIZED'].includes(p.status));
 
   if (pick) {
     const list = pick === 'dq' ? live : dq;
@@ -243,28 +244,45 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
       go: (reason) => void run('Penalty', () => api.penalty(o.gameId, perf.performanceId, type.code, reason), 'Penalty applied'),
     });
   };
-  const restart = () => {
+  const two = running.length > 1;
+  /** p: the athlete chosen (two on the mat); null with one athlete, or for both (re-perform only). */
+  const restartFor = (p: OptionsPerformance | null) => {
+    const target = p ?? running[0] ?? live[0];
+    const rule = target ? o.rules[String(target.ruleSetId)] ?? null : null;
     if (rule && !rule.restartAllowed) { setMsg('A restart is not allowed in this game.'); return; }
-    const info = rule ? ` Restarts used ${used}/${rule.maxRestarts ?? '∞'}, penalty ${rule.restartPenalty ?? '0'}.` : '';
+    const info = rule ? ` Restarts used ${target?.restartsUsed ?? 0}/${rule.maxRestarts ?? '∞'}, penalty ${rule.restartPenalty ?? '0'}.` : '';
     ask({
       title: `Restart form ${formNo}?`,
-      text: `The form starts again.${info}`,
+      text: `${two && p ? `${p.name}. ` : ''}The form starts again.${info}`,
       reason: 'Reason',
       reasonRequired: true,
       okLabel: 'Restart',
       danger: true,
-      go: (reason) => void run('Restart', () => api.restart(o.gameId, 'RESTART', reason), (r) => ((r as ActionResult | undefined)?.outcome === 'DISQUALIFIED' ? 'Restart limit reached: disqualified' : 'Restarted')),
+      go: (reason) => void run('Restart', () => api.restart(o.gameId, 'RESTART', reason, two && p ? p.entryId : undefined), (r) => ((r as ActionResult | undefined)?.outcome === 'DISQUALIFIED' ? 'Restart limit reached: disqualified' : 'Restarted')),
     });
   };
-  const reperform = () => ask({
+  const reperformFor = (p: OptionsPerformance | null) => ask({
     title: `Re-perform form ${formNo}?`,
-    text: 'The athlete performs the form again, without a restart penalty.',
+    text: `${two ? (p ? `${p.name}. ` : 'Both athletes. ') : ''}The athlete performs the form again, without a restart penalty.`,
     reason: 'Reason',
     reasonRequired: true,
     okLabel: 'Re-perform',
     danger: true,
-    go: (reason) => void run('Re-perform', () => api.restart(o.gameId, 'REPERFORM', reason), 'Re-perform ordered'),
+    go: (reason) => void run('Re-perform', () => api.restart(o.gameId, 'REPERFORM', reason, two && p ? p.entryId : undefined), 'Re-perform ordered'),
   });
+  const restart = () => (two ? setWho('RESTART') : restartFor(null));
+  const reperform = () => (two ? setWho('REPERFORM') : reperformFor(null));
+
+  if (who) {
+    const go = (p: OptionsPerformance | null) => { setWho(null); if (who === 'RESTART') restartFor(p); else reperformFor(p); };
+    return (
+      <CenterSheet title={who === 'RESTART' ? 'Restart for whom?' : 'Re-perform for whom?'} onClose={onClose}>
+        {running.map((p) => <Button key={p.performanceId} label={`${p.corner === 'RED' ? 'Red' : p.corner === 'BLUE' ? 'Blue' : 'Athlete'} · ${p.name}`} variant="secondary" block onPress={() => go(p)} />)}
+        {who === 'REPERFORM' ? <Button label="Both" variant="secondary" block onPress={() => go(null)} /> : null}
+        <Button label="Back" variant="ghost" block onPress={() => setWho(null)} />
+      </CenterSheet>
+    );
+  }
 
   return (
     <CenterSheet title="More actions" onClose={onClose}>

@@ -53,8 +53,9 @@ export function makeEndpoints(req: Request) {
     penalty: (gameId: string, performanceId: number, type: string, reason: string) =>
       req<ActionResult>('POST', `/games/${id(gameId)}/penalty`, { performanceId, type, reason }),
     voidPenalty: (penaltyId: number, reason: string) => req<ActionResult>('POST', `/penalties/${penaltyId}/void`, { reason }),
-    restart: (gameId: string, kind: 'RESTART' | 'REPERFORM', reason: string) =>
-      req<ActionResult>('POST', `/games/${id(gameId)}/restart`, { kind, reason, confirmed: true }),
+    /** `entryId`: which athlete, in a game with two on the mat; left out for one athlete or both. */
+    restart: (gameId: string, kind: 'RESTART' | 'REPERFORM', reason: string, entryId?: number) =>
+      req<ActionResult>('POST', `/games/${id(gameId)}/restart`, entryId == null ? { kind, reason, confirmed: true } : { kind, reason, confirmed: true, entryId }),
     disqualify: (gameId: string, entryId: number | null, reason: string) =>
       req<ActionResult>('POST', `/games/${id(gameId)}/disqualify`, { entryId, reason, confirmed: true }),
     reinstate: (gameId: string, entryId: number | null, reason: string) =>
