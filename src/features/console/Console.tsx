@@ -16,7 +16,7 @@ import { AthletePlate, MatchBar } from '@/ui/match';
 import { Segmented, StepTrack } from '@/ui/officials';
 import { Button, Icon, Panel, Txt } from '@/ui/primitives';
 import { ActionSheet } from './ActionSheet';
-import { ActionsPanel, JudgeBoard, JudgeTiles, Provisional, TiePanel } from './panels';
+import { ActionsPanel, JudgeBoard, JudgeTiles, Provisional, TapsPanel, TiePanel } from './panels';
 import { FormsSheet, MoreSheet, NoShowSheet, SeatSheet, TieSheet, TvLinkSheet, WalkoverSheet, type Ask } from './sheets';
 import { useConsoleLive, type RunFn } from './useConsoleLive';
 
@@ -145,6 +145,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
           <JudgeTiles v={v} onSeat={setSeatNo} />
           <JudgeBoard v={v} />
           <Provisional v={v} />
+          <TapsPanel forms={v.reviewForms} />
         </>
       ) : null}
       {v.mode === 'game' ? (

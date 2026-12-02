@@ -175,6 +175,19 @@ export interface ReviewJudge {
   revision: number;
   offline: boolean;
   receivedAt: string;
+  /** What the referee tapped and undid per deduction (portal Dec 2026); null when not recorded. */
+  taps?: ReviewTaps | null;
+}
+export interface ReviewTapRow { code?: string; label: string; value: number | string; counted: number; taps: number; undos: number }
+export interface ReviewTaps {
+  rows: ReviewTapRow[];
+  totalCounted: number;
+  totalTaps: number;
+  totalUndos: number;
+  /** Changed by the chief after the referee sent. */
+  correctedAfter?: boolean;
+  /** Taps minus undos do not match the counted deductions. */
+  mismatch?: boolean;
 }
 export interface ReviewAthlete {
   corner: Corner;

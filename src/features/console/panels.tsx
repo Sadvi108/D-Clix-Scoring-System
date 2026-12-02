@@ -2,9 +2,10 @@
 import { usePkSides } from '@/features/judge/sideLayout';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import type { ActionResult, ReviewAthlete, ReviewJudge } from '@/api/types';
+import type { ActionResult, ReviewAthlete, ReviewForm, ReviewJudge } from '@/api/types';
 import { api } from '@/live';
 import type { BoardColumn, BoardRow, ConsoleView, SeatStatus } from '@/live/consoleView';
+import { hasTaps, tapLines } from '@/live/tapsView';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { JudgeStatusGrid, type JudgeState } from '@/ui/officials';
@@ -117,6 +118,47 @@ function JudgeTotal({ j }: { j: ReviewJudge | undefined }) {
       <Txt v="caption" style={j.counted ? undefined : struck}>{j.total}</Txt>
       {j.excluded ? <Txt v="overline" color="alertText" style={{ fontSize: 9 }}>{j.excluded}</Txt> : null}
     </View>
+  );
+}
+
+/** Deduction taps: what each referee tapped and undid per deduction. Hidden until asked; shown only
+ *  when some referee has a tap record. Used by the console and the History game detail. */
+export function TapsPanel({ forms, open: startOpen = false }: { forms: ReviewForm[] | null | undefined; open?: boolean }) {
+  const { c } = useTheme();
+  const [open, setOpen] = useState(startOpen);
+  if (!hasTaps(forms)) return null;
+  const lines = tapLines(forms);
+  return (
+    <Panel>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Txt v="overline" color="inkMuted">Deduction taps</Txt>
+        <Button label={open ? 'Hide' : 'Show'} variant="secondary" onPress={() => setOpen((o) => !o)} />
+      </View>
+      {open ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View>
+            <View style={styles.trow}>
+              <Txt v="caption" color="inkMuted" style={styles.tref}>Ref</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tded}>Deduction</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tnum}>Counted</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tnum}>Tapped</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tnum}>Undone</Txt>
+            </View>
+            {lines.map((l, i) => l.kind === 'head' ? (
+              <Txt key={i} v="label" style={{ paddingTop: space[2], paddingBottom: 2 }}>{l.text}</Txt>
+            ) : (
+              <View key={i} style={[styles.trow, { borderTopWidth: 1, borderTopColor: c.hairline }]}>
+                <Txt v="label" style={styles.tref}>{l.ref}</Txt>
+                <Txt v={l.tone === 'total' ? 'label' : 'body'} color={l.tone === 'muted' ? 'inkMuted' : undefined} style={styles.tded}>{l.ded}</Txt>
+                <Txt v="body" style={styles.tnum}>{l.counted}</Txt>
+                <Txt v="body" style={styles.tnum}>{l.taps}</Txt>
+                <Txt v="body" color={l.tone === 'undone' ? 'alertText' : undefined} style={styles.tnum}>{l.undos}</Txt>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      ) : null}
+    </Panel>
   );
 }
 
@@ -268,6 +310,9 @@ export function TiePanel({ v, busy, onWinner, onRematch }: { v: ConsoleView; bus
 }
 
 const styles = StyleSheet.create({
+  tref: { width: 44 },
+  tded: { width: 220 },
+  tnum: { width: 72, textAlign: 'right' },
   cell: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1, minHeight: 40 },
   col: { flex: 1, minWidth: 220, borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   colHead: { padding: 8, gap: 2 },

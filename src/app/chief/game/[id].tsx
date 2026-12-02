@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ChiefShell } from '@/features/chief/ChiefShell';
 import { ToneTag } from '@/features/chief/ToneTag';
-import { ReviewTable } from '@/features/console/panels';
+import { ReviewTable, TapsPanel } from '@/features/console/panels';
 import { usePkSides } from '@/features/judge/sideLayout';
 import { api } from '@/live';
 import { auditLines, outcomeTag, winnerName } from '@/live/chiefView';
@@ -70,6 +70,7 @@ function Detail() {
           {data.review.forms.map((f) => <ReviewTable key={f.formNo} name={`${f.name} · F${f.formNo}`} athletes={f.athletes} />)}
         </Panel>
       ) : null}
+      {data.review ? <TapsPanel forms={data.review.forms} /> : null}
       <Txt v="heading" style={{ marginTop: space[2] }}>Audit trail</Txt>
       <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline, borderWidth: 1, gap: 0, paddingVertical: space[2] }]}>
         {lines.length === 0 ? <Txt v="caption" color="inkMuted">No audit entries for this game.</Txt> : lines.map((a, i) => (
