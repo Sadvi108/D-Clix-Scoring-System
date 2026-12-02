@@ -49,7 +49,7 @@ test('rounds list: PK categories and cut-off rounds', () => {
 test('results table: tags, cut, confirm button and footer', () => {
   const v = resultsView(results, 'CHIEF');
   assert.equal(v.title, 'Individual Male · Round R1');
-  assert.equal(v.cut, 'Top 2 qualify');
+  assert.equal(v.cut, 'Top 2 qualify (cut line)');
   assert.equal(v.partLabel, 'Acc');
   assert.deepEqual(v.rows.map((r) => [r.rank, r.tag?.label ?? null, r.bold]), [['1', null, true], ['2', null, true], ['—', 'Not scored', false], ['—', 'No-show', false]]);
   assert.equal(v.rows[1].tie, true);
@@ -72,4 +72,24 @@ test('winner: when the feed lists two athletes in the winning corner, the one ra
     ],
   };
   assert.equal(winnerName(g), 'SEMI WINNER');
+});
+
+test('results: rematch line, settle tie (chief, tied, no rematch pending), flights', () => {
+  const rr = {
+    ...results, byFlight: true, qualifyCount: 4, canRematch: true, forms: [{ formNo: 1, name: 'Taegeuk 1' }],
+    rows: [
+      { ...results.rows[0], tie: true, rank: 1, flightNo: 1, rematch: { pending: false, total: '7.300', allJudgeTotal: '7.280' } },
+      { ...results.rows[1], tie: true, rank: 1, flightNo: 2, rematch: { pending: true, total: null, allJudgeTotal: null } },
+      { ...results.rows[2], flightNo: 1 },
+    ],
+  };
+  const v = resultsView(rr, 'CHIEF');
+  assert.deepEqual(v.rows.map((r) => [r.name, r.rematch, r.canSettle]), [
+    ['FIRST · Flight 1', 'Rematch 7.300 · all judges 7.280', true],
+    ['SECOND · Flight 2', 'Rematch not finished', false],
+    ['THIRD · Flight 1', null, false],
+  ]);
+  assert.equal(v.cut, '4 qualify: the best of each flight');
+  assert.equal(resultsView(rr, 'OPERATOR').rows[0].canSettle, false);
+  assert.equal(resultsView(results, 'CHIEF').cut, 'Top 2 qualify (cut line)');
 });

@@ -109,7 +109,7 @@ export function roundsView(d: RoundsList): RoundsView {
   const rounds = d.rounds.map((r) => ({
     roundId: r.roundId,
     title: `${r.category} · Round ${r.code}`,
-    sub: join([r.eventType, r.ageGroup, r.gender, `${r.scored}/${r.athletes} scored`, r.qualifyCount ? `top ${r.qualifyCount} qualify` : null]),
+    sub: join([r.eventType, r.ageGroup, r.gender, `${r.scored}/${r.athletes} scored`, r.qualifyCount ? (r.byFlight ? `${r.qualifyCount} qualify: the best of each flight` : `top ${r.qualifyCount} qualify`) : null]),
     pct: r.athletes ? Math.round((100 * r.scored) / r.athletes) : 0,
     decided: r.decided,
   }));
@@ -117,7 +117,7 @@ export function roundsView(d: RoundsList): RoundsView {
 }
 
 const ROW_STATUS: Record<string, string> = { DISQUALIFIED: 'DQ', WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show' };
-export interface ResultLine { entryId: number; rank: string; name: string; team: string; total: string; part: string; presentation: string; tie: boolean; bold: boolean; tag: Tag | null }
+export interface ResultLine { entryId: number; rank: string; name: string; team: string; total: string; part: string; presentation: string; tie: boolean; bold: boolean; tag: Tag | null; rematch: string | null; canSettle: boolean }
 export interface ResultsView {
   title: string;
   sub: string;
@@ -137,9 +137,14 @@ export function resultsView(rr: RoundResults, role: Role): ResultsView {
       : r.qualified === true ? { label: 'Qualified', tone: 'ok' }
         : r.qualified === false ? { label: 'Out', tone: 'idle' }
           : !r.scored ? { label: 'Not scored', tone: 'warn' } : null;
+    const rm = r.rematch;
+    const rematch = !rm || (!rm.pending && rm.total == null) ? null
+      : rm.pending ? 'Rematch not finished' : `Rematch ${rm.total} · all judges ${dash(rm.allJudgeTotal)}`;
     return {
-      entryId: r.entryId, rank: r.rank == null ? '—' : String(r.rank), name: r.name, team: r.team ?? '',
+      entryId: r.entryId, rank: r.rank == null ? '—' : String(r.rank),
+      name: rr.byFlight && r.flightNo != null ? `${r.name} · Flight ${r.flightNo}` : r.name, team: r.team ?? '',
       total: dash(r.total), part: dash(r.accuracy), presentation: dash(r.presentation), tie: r.tie, bold: r.inCut, tag,
+      rematch, canSettle: role === 'CHIEF' && r.tie && !rm?.pending,
     };
   });
   const footer: ResultsView['footer'] = rr.confirmed ? { tone: 'ok', text: 'Qualifiers confirmed. Generate the next round list in TMS.' }
@@ -149,7 +154,7 @@ export function resultsView(rr: RoundResults, role: Role): ResultsView {
   return {
     title: `${rr.category ?? 'Round'} · Round ${rr.code}`,
     sub: join([rr.eventType, rr.ageGroup, rr.gender]),
-    cut: rr.qualifyCount ? `Top ${rr.qualifyCount} qualify` : 'No cut line (final)',
+    cut: rr.qualifyCount ? (rr.byFlight ? `${rr.qualifyCount} qualify: the best of each flight` : `Top ${rr.qualifyCount} qualify (cut line)`) : 'No cut line (final)',
     partLabel: rr.free ? 'Tech' : 'Acc',
     rows,
     showConfirm: role === 'CHIEF' && !rr.confirmed && !!rr.qualifyCount,

@@ -76,6 +76,9 @@ export function makeEndpoints(req: Request) {
       req<HistoryDetail>('GET', `/history/${id(gameId)}${ring ? `?ring=${encodeURIComponent(ring)}` : ''}`),
     rounds: () => req<RoundsList>('GET', '/rounds'),
     roundResults: (roundId: number) => req<RoundResults>('GET', `/rounds/${roundId}/results`),
+    /** Chief: settle a tie in the round's ranking — place one athlete first, or order a rematch on a form. */
+    roundTie: (roundId: number, body: { choice: 'WINNER'; entryId: number; reason?: string } | { choice: 'REMATCH'; entryId: number; formNo: number; reason?: string }) =>
+      req<QualifyResult>('POST', `/rounds/${roundId}/tie`, { ...body, confirmed: true }),
     qualify: (roundId: number) => req<QualifyResult>('POST', `/rounds/${roundId}/qualify`, { confirmed: true }),
     display: (key: string) => req<DisplayFeed>('GET', `/display/${encodeURIComponent(key)}`),
   };

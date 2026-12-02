@@ -14,6 +14,7 @@ import { radius, space } from '@/theme/tokens';
 import { confirm } from '@/ui/confirm';
 import { Notice } from '@/ui/console';
 import { Button, Panel, Txt } from '@/ui/primitives';
+import { CenterSheet } from '@/ui/sheet';
 
 export default function ResultsScreen() {
   return <ChiefShell tab="rounds"><Results /></ChiefShell>;
@@ -31,6 +32,7 @@ function Results() {
   // Set before the confirmation opens, so a double tap cannot send the final action twice.
   const busyRef = useRef(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'alert' } | null>(null);
+  const [settle, setSettle] = useState<number | null>(null);
   const back = <Button label="‹  Rounds" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chief/rounds'))} />;
   if (!valid) return <>{back}<Txt v="body" color="inkMuted">Choose a round from the Rounds tab.</Txt></>;
   if (!data) return <>{back}<Notice text={error} />{error ? null : <Txt v="body" color="inkMuted">Loading…</Txt>}</>;
@@ -41,7 +43,7 @@ function Results() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const yes = await confirm({ title: 'Confirm the qualifiers?', message: `${data!.qualifyCount ?? ''} athletes go through. The next round list is then generated in TMS.`, ok: 'Confirm qualifiers', cancel: 'Cancel' });
+      const yes = await confirm({ title: 'Confirm the qualifiers?', message: data!.byFlight ? `${data!.qualifyCount ?? ''} athletes will go through: the best of each flight. Then generate the next round's list in TMS (Generate List).` : `${data!.qualifyCount ?? ''} athletes go through. The next round list is then generated in TMS.`, ok: 'Confirm qualifiers', cancel: 'Cancel' });
       if (!yes) return;
       setMsg(null);
       const r = await api.qualify(roundId);
@@ -57,6 +59,32 @@ function Results() {
       reload();
     }
   }
+
+  /** Chief settles a tie from the ranking: place one athlete first, or order a rematch on a form. */
+  async function settleTie(body: Parameters<typeof api.roundTie>[1], question: { title: string; message: string; ok: string }, done: string) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      setSettle(null);
+      const yes = await confirm({ ...question, cancel: 'Cancel' });
+      if (!yes) return;
+      setMsg(null);
+      const r = await api.roundTie(roundId, body);
+      if (r.results) setData(r.results);
+      setMsg({ text: done, tone: 'ok' });
+    } catch (e) {
+      session.handleError(e);
+      setMsg({ text: e instanceof ApiError ? e.message : String(e), tone: 'alert' });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      reload();
+    }
+  }
+  const me = settle == null ? null : data.rows.find((x) => x.entryId === settle) ?? null;
+  const group = me ? data.rows.filter((x) => x.tie && x.rank === me.rank) : [];
+  const canRematch = !!data.canRematch && (data.forms ?? []).length > 0 && !group.some((x) => x.rematch);
 
   const cell = (t: string, w: number | 'flex', opts: { bold?: boolean; muted?: boolean } = {}) => (
     <Txt v={opts.bold ? 'label' : 'body'} color={opts.muted ? 'inkMuted' : 'ink'} numberOfLines={1} style={w === 'flex' ? { flex: 1, minWidth: 140 } : { width: w, textAlign: 'right' }}>{t}</Txt>
@@ -87,6 +115,8 @@ function Results() {
                 <View style={{ flex: 1, minWidth: 140 }}>
                   <Txt v={r.bold ? 'label' : 'body'} numberOfLines={1}>{r.name}</Txt>
                   {r.team ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{r.team}</Txt> : null}
+                  {r.rematch ? <Txt v="caption" color="goldText" numberOfLines={1}>{r.rematch}</Txt> : null}
+                  {r.canSettle ? <View style={{ alignSelf: 'flex-start', marginTop: 4 }}><Button label="Settle tie" variant="secondary" disabled={busy} onPress={() => setSettle(r.entryId)} /></View> : null}
                 </View>
                 {cell(r.total, 80, { bold: true })}{cell(r.part, 70)}{cell(r.presentation, 70)}
                 <View style={{ width: 120, flexDirection: 'row', justifyContent: 'flex-end', gap: 4 }}>
@@ -99,6 +129,24 @@ function Results() {
         </ScrollView>
       </Panel>
       {v.footer ? <Txt v="body" color={v.footer.tone === 'bad' ? 'alertText' : v.footer.tone === 'ok' ? 'okText' : 'inkMuted'}>{v.footer.text}</Txt> : null}
+      {me ? (
+        <CenterSheet title={`Settle tie · rank ${me.rank ?? '—'}`} subtitle="Choose who is placed first, or order a rematch." onClose={() => setSettle(null)}>
+          {group.map((a) => (
+            <Button key={a.entryId} label={[a.name, a.team].filter(Boolean).join(' · ')} variant="secondary" block disabled={busy}
+              onPress={() => void settleTie({ choice: 'WINNER', entryId: a.entryId }, { title: `Place ${a.name} first?`, message: 'This athlete is placed before the others in the tie.', ok: 'Place first' }, 'Tie settled')} />
+          ))}
+          {canRematch ? (
+            <>
+              <Txt v="overline" color="inkMuted" style={{ marginTop: space[2] }}>Or order a rematch on</Txt>
+              {(data.forms ?? []).map((f) => (
+                <Button key={f.formNo} label={`Form ${f.formNo}${f.name ? ` · ${f.name}` : ''}`} variant="secondary" block disabled={busy}
+                  onPress={() => void settleTie({ choice: 'REMATCH', entryId: me.entryId, formNo: f.formNo }, { title: 'Order a rematch?', message: 'The tied athletes perform the chosen form again. Only the rematch score separates them; the first scores are kept. Their games return to the mat.', ok: 'Order a rematch' }, 'Rematch ordered')} />
+              ))}
+            </>
+          ) : null}
+          <Button label="Cancel" variant="ghost" block onPress={() => setSettle(null)} />
+        </CenterSheet>
+      ) : null}
       {v.showConfirm ? <Button label={busy ? 'Confirming…' : 'Confirm qualifiers'} icon="check" size="lg" disabled={busy || !v.canConfirm} onPress={() => void qualify()} /> : null}
     </>
   );

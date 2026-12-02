@@ -320,6 +320,7 @@ export interface CutoffRound {
   athletes: number;
   scored: number;
   decided: boolean;
+  byFlight?: boolean;
 }
 export interface PkGameRow { gameId: string; gameNo: number | string; ring?: string; roundName?: string | null; label: string; winner?: string | null; loser?: string | null }
 export interface PkCategory { category: string; ageGroup?: string | null; gender?: string | null; eventType?: string | null; games: PkGameRow[] }
@@ -338,6 +339,10 @@ export interface ResultRow {
   scored: boolean;
   qualified: boolean | null;
   inCut: boolean;
+  /** Flight of the athlete when the round runs in flights. */
+  flightNo?: number | null;
+  /** Rematch ordered to settle a tie: still to perform, or its score. */
+  rematch?: { pending: boolean; total: string | null; allJudgeTotal: string | null } | null;
 }
 export interface RoundResults {
   roundId: number;
@@ -353,6 +358,11 @@ export interface RoundResults {
   confirmed: boolean;
   canConfirm: boolean;
   rows: ResultRow[];
+  /** The round runs in flights: the best of each flight qualify. */
+  byFlight?: boolean;
+  /** The chief may order a rematch to settle a tie, on one of these forms. */
+  canRematch?: boolean;
+  forms?: { formNo: number; name?: string | null }[];
 }
 export interface QualifyResult { outcome: string; qualified: number; results: RoundResults | null }
 
