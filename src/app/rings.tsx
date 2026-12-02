@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import type { Rings } from '@/api/types';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
-import { afterClaim, api, session, texts, useSession } from '@/live';
+import { afterClaim, api, session, texts, useRingNeeded, useSession } from '@/live';
 import { homeFor } from '@/live/routes';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
@@ -22,6 +22,7 @@ export default function RingsScreen() {
   const router = useRouter();
   const { c } = useTheme();
   const sess = useSession();
+  const need = useRingNeeded();
   const t = texts.t;
   const { width } = useWindowDimensions();
   const wide = width >= 700;
@@ -103,6 +104,12 @@ export default function RingsScreen() {
       </View>
       <ScrollView contentContainerStyle={[styles.body, { paddingHorizontal: wide ? space[6] : space[4] }]}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void load(); }} />}>
+        {need.message ? (
+          <View style={[styles.err, { backgroundColor: c.okSoft, borderColor: c.ok }]} accessibilityRole="alert">
+            <Icon name="check" size={18} color={c.okText} />
+            <Txt v="body" color="okText" style={{ flex: 1 }}>{need.message}</Txt>
+          </View>
+        ) : null}
         {err ? (
           <View style={[styles.err, { backgroundColor: c.alertSoft, borderColor: c.alert }]} accessibilityRole="alert">
             <Icon name="alert" size={18} color={c.alertText} />

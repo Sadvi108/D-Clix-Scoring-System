@@ -6,6 +6,7 @@ import { makeEndpoints } from '@/api/endpoints';
 import type { DeviceInfo, Sheet } from '@/api/types';
 import { getDeviceSettings } from '@/device/settings';
 import { createJudgeLocal } from './judgeLocal';
+import { lostRing } from './lostRing';
 import { asyncStorageKV } from './kvAsync';
 import { createOutbox, type OutboxEvent } from './outbox';
 import { createRingPoller } from './ringState';
@@ -65,8 +66,8 @@ export const outbox = createOutbox({
   },
 });
 
-/** Asked by the poller when the server has no ring for this token. */
-export const ringNeeded = createStore<{ needed: boolean }>({ needed: false });
+/** Asked by the poller when the server has no ring for this token; `message` says why (new day, seat freed). */
+export const ringNeeded = createStore<{ needed: boolean; message?: string }>({ needed: false });
 
 /** After a successful claim: the poll key may be unchanged, so reset and poll at once. */
 export function afterClaim() {
@@ -80,11 +81,28 @@ export const poller = createRingPoller({
   role: () => session.store.get().profile?.role ?? null,
   unsent: () => outbox.count(),
   onAuthError: (e) => session.handleError(e),
-  onNoRing: () => ringNeeded.set({ needed: true }),
+  onNoRing: () => { void onLostRing(); },
   now: () => Date.now(),
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
 });
+
+/** No ring on the server for this token: read the profile again; carry on if the official is still on
+ *  a ring, otherwise go to the ring choice saying why (new competition day, or the seat was freed). */
+async function onLostRing() {
+  const prevDate = session.store.get().profile?.date;
+  poller.stop();
+  try {
+    const p = await session.refreshProfile();
+    if (!p) return;
+    const r = lostRing(prevDate, p);
+    if (r.kind === 'resume') { ringNeeded.set({ needed: false }); setTimeout(() => { void poller.pollNow(); }, 1000); return; }
+    judgeLocal.clear();
+    ringNeeded.set({ needed: true, message: r.message });
+  } catch (e) {
+    if (!session.handleError(e)) setTimeout(() => { void poller.pollNow(); }, 3000);
+  }
+}
 
 /** The judge's taps; saved as a draft only while the form is open, not yet sent, and the link is up. */
 export const judgeLocal = createJudgeLocal({

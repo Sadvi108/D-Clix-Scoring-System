@@ -92,6 +92,17 @@ export function createSession(o: { api: SessionApi; kv: KV; device: () => Promis
     }
   }
 
+  /** Read the profile again (the server moved this official: new day, seat released). */
+  async function refreshProfile(): Promise<Profile | null> {
+    const my = epoch;
+    const profile = await o.api.me();
+    if (my !== epoch || store.get().status !== 'signedIn') return null;
+    try { await save(store.get().token, profile); } catch { /* kept for this run */ }
+    if (my !== epoch) return null;
+    store.set({ profile });
+    return profile;
+  }
+
   /** Take a ring (and seat for a judge). Throws ApiError (SEAT_TAKEN, OPERATOR_TAKEN, SWITCH_BLOCKED…). */
   async function claim(ring: string, seat?: number): Promise<Profile> {
     const my = epoch;
@@ -115,7 +126,7 @@ export function createSession(o: { api: SessionApi; kv: KV; device: () => Promis
     return false;
   }
 
-  return { store, boot, login, claim, logout, handleError, token: () => store.get().token };
+  return { store, boot, login, claim, logout, refreshProfile, handleError, token: () => store.get().token };
 }
 
 export type Session = ReturnType<typeof createSession>;
