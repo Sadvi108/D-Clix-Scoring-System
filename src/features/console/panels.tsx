@@ -215,8 +215,8 @@ export function Provisional({ v }: { v: ConsoleView }) {
 }
 
 /** Release, declare, walkover, no-show, forms and more actions. */
-export function ActionsPanel({ v, run, ask, busy, onWalkover, onNoShow, onMore, onForms }: {
-  v: ConsoleView; run: RunFn; ask: AskFn; busy: boolean; onWalkover: () => void; onNoShow: () => void; onMore: () => void; onForms: () => void;
+export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms }: {
+  v: ConsoleView; run: RunFn; ask: AskFn; busy: boolean; onWalkover: () => void; onMore: () => void; onForms: () => void;
 }) {
   const act = v.actions;
   const gameId = v.gameId;
@@ -236,6 +236,19 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onNoShow, onMore, 
       go: (reason) => void run('Declare', () => api.declare(gameId, winner, reason), `${name} declared the winner`),
     });
   };
+  const athlete = v.athletes[0]?.name ?? 'The athlete';
+  const noShow = () => ask({
+    title: 'Record a no-show?',
+    text: `${athlete} did not appear and is recorded as a no-show.`,
+    reason: 'Reason', reasonRequired: true, okLabel: 'Record no-show',
+    go: (reason) => void run('No-show', () => api.noShow(gameId, reason), 'No-show recorded'),
+  });
+  const withdraw = () => ask({
+    title: 'Withdraw the athlete?',
+    text: `${athlete} is withdrawn from this round. Forms already scored stay in the record.`,
+    reason: 'Reason', reasonRequired: true, okLabel: 'Withdraw', danger: true,
+    go: (reason) => void run('Withdraw', () => api.withdraw(gameId, reason), 'Withdrawal recorded'),
+  });
   const release = () => ask({
     title: 'Release the result?',
     text: 'The result is published to the venue display.',
@@ -243,7 +256,7 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onNoShow, onMore, 
     okLabel: 'Release',
     go: (reason) => void run('Release', () => api.release(gameId, reason), (r) => ((r as ActionResult | undefined)?.outcome === 'TIE_OPEN' ? 'Tie: the chief referee decides' : 'Released')),
   });
-  const other = act.walkover || act.noshow || act.release || act.more || act.forms;
+  const other = act.walkover || act.noshow || act.withdraw || act.release || act.more || act.forms;
   if (!act.declare && !other) return null;
   return (
     <Panel>
@@ -261,7 +274,8 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onNoShow, onMore, 
       <View style={styles.cols}>
         {act.release ? <Button label={act.release.label} icon="check" disabled={busy} onPress={release} /> : null}
         {act.walkover ? <Button label={act.walkover.label} variant="secondary" disabled={busy} onPress={onWalkover} /> : null}
-        {act.noshow ? <Button label={act.noshow.label} variant="secondary" disabled={busy} onPress={onNoShow} /> : null}
+        {act.noshow ? <Button label={act.noshow.label} variant="secondary" disabled={busy} onPress={noShow} /> : null}
+        {act.withdraw ? <Button label={act.withdraw.label} variant="secondary" disabled={busy} onPress={withdraw} /> : null}
         {act.forms ? <Button label={act.forms.label} variant="secondary" disabled={busy} onPress={onForms} /> : null}
         {act.more ? <Button label={act.more.label} variant="secondary" icon="sliders" disabled={busy} onPress={onMore} /> : null}
       </View>

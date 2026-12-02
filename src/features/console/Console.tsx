@@ -17,7 +17,7 @@ import { Segmented, StepTrack } from '@/ui/officials';
 import { Button, Icon, Panel, Txt } from '@/ui/primitives';
 import { ActionSheet } from './ActionSheet';
 import { ActionsPanel, JudgeBoard, JudgeTiles, Provisional, TapsPanel, TiePanel } from './panels';
-import { FormsSheet, MoreSheet, NoShowSheet, SeatSheet, TieSheet, TvLinkSheet, WalkoverSheet, type Ask } from './sheets';
+import { FormsSheet, MoreSheet, SeatSheet, TieSheet, TvLinkSheet, WalkoverSheet, type Ask } from './sheets';
 import { useConsoleLive, type RunFn } from './useConsoleLive';
 
 export interface ConsoleBodyProps {
@@ -63,7 +63,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
   const [stopping, setStopping] = useState<string | null>(null);
   const [seatNo, setSeatNo] = useState<number | null>(null);
   const [asking, setAsking] = useState<Ask | null>(null);
-  const [sheet, setSheet] = useState<'walkover' | 'noshow' | 'winner' | 'rematch' | 'more' | 'forms' | null>(null);
+  const [sheet, setSheet] = useState<'walkover' | 'winner' | 'rematch' | 'more' | 'forms' | null>(null);
   const [tvLink, setTvLink] = useState<DisplayLink | null>(null);
   // A sheet opened for one game never acts on the next one: everything closes when the game changes.
   const [shownGame, setShownGame] = useState(v.gameId);
@@ -151,7 +151,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       {v.mode === 'game' ? (
         <>
           <TiePanel v={v} busy={busy} onWinner={() => setSheet('winner')} onRematch={() => setSheet('rematch')} />
-          <ActionsPanel v={v} run={run} ask={ask} busy={busy} onWalkover={() => setSheet('walkover')} onNoShow={() => setSheet('noshow')} onMore={() => setSheet('more')} onForms={() => setSheet('forms')} />
+          <ActionsPanel v={v} run={run} ask={ask} busy={busy} onWalkover={() => setSheet('walkover')} onMore={() => setSheet('more')} onForms={() => setSheet('forms')} />
         </>
       ) : null}
       {v.mode === 'game' || v.mode === 'empty' ? (
@@ -209,7 +209,6 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       </View>
       {seatTile ? <SeatSheet v={v} run={run} ask={ask} onClose={() => setSeatNo(null)} seat={seatTile} /> : null}
       {sheet === 'walkover' ? <WalkoverSheet {...sheetCtx} /> : null}
-      {sheet === 'noshow' ? <NoShowSheet {...sheetCtx} /> : null}
       {sheet === 'winner' || sheet === 'rematch' ? <TieSheet {...sheetCtx} mode={sheet === 'winner' ? 'WINNER' : 'REMATCH'} /> : null}
       {sheet === 'more' ? <MoreSheet {...sheetCtx} /> : null}
       {sheet === 'forms' ? <FormsSheet {...sheetCtx} /> : null}

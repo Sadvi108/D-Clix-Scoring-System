@@ -4,7 +4,7 @@
 import type { Corner, Current, DisplayMode, QueueGame, Review, RingState, Role, SeatState, Athlete } from '../api/types';
 import { clockView, type ClockView } from './clock';
 
-export type ConsoleAction = 'start' | 'pause' | 'resume' | 'stop' | 'declare' | 'release' | 'walkover' | 'noshow' | 'more' | 'forms';
+export type ConsoleAction = 'start' | 'pause' | 'resume' | 'stop' | 'declare' | 'release' | 'walkover' | 'noshow' | 'withdraw' | 'more' | 'forms';
 export type ConsoleMode = 'loading' | 'empty' | 'other' | 'game';
 export type SeatStatus = NonNullable<SeatState['status']>;
 
@@ -90,7 +90,13 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     if (pk && (allSent || stopped)) actions.declare = { label: 'Declare winner' };
     if (!pk && (allSent || stopped) && cur.tie !== 'OPEN') actions.release = { label: 'Release result' };
     if (pk && cur.stage !== 'RELEASED') actions.walkover = { label: 'Walkover' };
-    if (!pk && cur.stage === 'ON_MAT') actions.noshow = { label: 'No-show / withdraw' };
+    // Cut-off (portal Dec 2026): no-show only before the athlete performed any form; withdraw also
+    // between forms, and after the start until a referee sends a score for the open form.
+    if (!pk) {
+      const begun = cur.forms.some((f) => f.status === 'DONE');
+      if (cur.stage === 'ON_MAT' && !begun) actions.noshow = { label: 'No-show' };
+      if (cur.stage === 'ON_MAT' || (started && !(cur.submissions?.sent ?? 0))) actions.withdraw = { label: 'Withdraw' };
+    }
     if (app) actions.more = { label: 'More actions' };
     if (pk && app && cur.stage !== 'RELEASED') actions.forms = { label: 'Forms of this game' };
   }

@@ -112,20 +112,6 @@ export function WalkoverSheet({ v, run, ask, onClose }: SheetCtx) {
   );
 }
 
-/** Cut-off game on the mat: the athlete did not appear, or withdrew. */
-export function NoShowSheet({ v, run, ask, onClose }: SheetCtx) {
-  const gameId = v.gameId;
-  if (!gameId) return null;
-  const pick = (title: string, text: string, label: string, fn: (reason: string) => Promise<unknown>, done: string) =>
-    ask({ title, text, reason: 'Reason', reasonRequired: true, okLabel: label, danger: true, go: (reason) => void run(label, () => fn(reason), done) });
-  return (
-    <CenterSheet title="No-show / withdraw" onClose={onClose}>
-      <Button label="Did not appear" variant="secondary" block onPress={() => pick('Mark as did not appear?', 'The athlete is recorded as a no-show.', 'No-show', (r) => api.noShow(gameId, r), 'No-show recorded')} />
-      <Button label="Withdrew" variant="secondary" block onPress={() => pick('Mark as withdrawn?', 'The athlete is recorded as withdrawn.', 'Withdrawn', (r) => api.withdraw(gameId, r), 'Withdrawal recorded')} />
-    </CenterSheet>
-  );
-}
-
 /** Chief: choose the winner of a tie, or order a rematch. */
 export function TieSheet({ v, run, ask, onClose, mode }: SheetCtx & { mode: 'WINNER' | 'REMATCH' }) {
   const [entryId, setEntryId] = useState<number | null>(null);

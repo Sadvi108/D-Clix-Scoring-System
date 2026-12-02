@@ -15,7 +15,7 @@ test('modes', () => {
 
 test('buttons follow the stage like the web app', () => {
   const onMat = buildConsoleView(input({ state: opState(cutoffOpCurrent, { stage: 'ON_MAT', scoringOpen: false, waiting: 'OPERATOR_START', clock: { state: 'READY', running: false, remainingMs: 90000, elapsedMs: 0 } }) }));
-  assert.deepEqual(shown(onMat), ['more', 'noshow', 'start']);
+  assert.deepEqual(shown(onMat), ['more', 'noshow', 'start', 'withdraw']);
   assert.equal(onMat.actions.start?.label, 'Start form 1');
   assert.deepEqual(shown(buildConsoleView(input())), ['more', 'pause', 'stop']);
   const paused = buildConsoleView(input({ state: opState(cutoffOpCurrent, { clock: { state: 'PAUSED', running: false, remainingMs: 70000, elapsedMs: 20000 } }) }));
@@ -72,4 +72,15 @@ test('queue, header and review need', () => {
   assert.equal(needsReview(opState(cutoffOpCurrent).current!), true);
   assert.equal(needsReview({ ...cutoffOpCurrent, stage: 'QUEUED' }), false);
   assert.equal(needsReview({ ...cutoffOpCurrent, stage: 'QUEUED', clock: { state: 'STOPPED', running: false, remainingMs: 0, elapsedMs: 1 } }), true);
+});
+
+test('no-show only before any form; withdraw also between forms and until a referee sends', () => {
+  const mat = { stage: 'ON_MAT' as const, scoringOpen: false, waiting: 'OPERATOR_START' as const, clock: { state: 'READY' as const, running: false, remainingMs: 90000, elapsedMs: 0 } };
+  const between = buildConsoleView(input({ state: opState(cutoffOpCurrent, { ...mat, formNo: 2, forms: [{ formNo: 1, name: 'Freestyle Poomsae', status: 'DONE' as const }, { formNo: 2, name: 'Form 3', status: 'NEXT' as const }] }) }));
+  assert.equal(between.actions.noshow, undefined);
+  assert.equal(between.actions.withdraw?.label, 'Withdraw');
+  const scoringNoneSent = buildConsoleView(input({ state: opState(cutoffOpCurrent, { submissions: { sent: 0, total: 3 } }) }));
+  assert.deepEqual(shown(scoringNoneSent), ['more', 'pause', 'stop', 'withdraw']);
+  assert.equal(buildConsoleView(input()).actions.withdraw, undefined); // a referee has sent
+  assert.equal(buildConsoleView(input({ state: opState(pkOpCurrent, mat) })).actions.withdraw, undefined); // PK: walkover instead
 });
