@@ -31,7 +31,7 @@ export function makeModel(o: {
   const corner = (sd: Side): Corner | null => o.view[sd]?.corner ?? null;
   const act = (sd: Side, fn: (c: LocalCtx, cn: Corner) => void) => {
     const cn = corner(sd);
-    if (!o.ctx || !cn || o.view.locked) return;
+    if (!o.ctx || !cn || o.view.locked || o.view[sd]?.closed) return;
     fn(o.ctx, cn);
   };
   const canSend = () => o.view.sendState === 'ready' || o.view.sendState === 'failed';

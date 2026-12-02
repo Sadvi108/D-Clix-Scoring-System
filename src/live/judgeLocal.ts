@@ -5,10 +5,11 @@ import type { Corner, ScoreEntry } from '../api/types';
 import type { Local } from './sheetCalc';
 import { createStore } from './store';
 
-export interface LocalCtx { ring: string; gameId: string; formNo: number; corners: Corner[] }
+/** `corners`: the athletes this judge still scores; `attempt`: their performance ids (a restart starts a new one). */
+export interface LocalCtx { ring: string; gameId: string; formNo: number; corners: Corner[]; attempt?: string }
 
 const EMPTY: Local = { ded: {}, items: {} };
-const formKey = (c: LocalCtx) => `${c.ring}|${c.gameId}|${c.formNo}`;
+const formKey = (c: LocalCtx) => `${c.ring}|${c.gameId}|${c.formNo}|${c.attempt ?? ''}`;
 const key = (c: LocalCtx, corner: Corner) => `${formKey(c)}|${corner}`;
 
 export function createJudgeLocal(o: {

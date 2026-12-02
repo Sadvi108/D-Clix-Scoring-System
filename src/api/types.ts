@@ -46,7 +46,13 @@ export interface RingSeat { seat: number; used: boolean; taken: boolean; mine: b
 export interface RingRow { ring: string; panelSize: number; operatorTaken: boolean; seats: RingSeat[] }
 export interface Rings { date: string; role: Role; rings: RingRow[] }
 
-export interface Athlete { corner: Corner; entryId: number; name: string; team?: string; logo?: string | null; members?: string[] }
+export interface Athlete {
+  corner: Corner; entryId: number; name: string; team?: string; logo?: string | null; members?: string[];
+  /** A restart, re-perform or rematch gives a new performance (portal Dec 2026): new sheet values, new send. */
+  performanceId?: number | null;
+  /** Out of the current form (withdrawn, disqualified): nothing to score for this athlete. */
+  out?: boolean;
+}
 export interface GameForm { formNo: number; name: string; status?: string }
 export interface ClockBreak { kind: string; remainingMs: number | null }
 export interface Clock {
@@ -88,7 +94,7 @@ export interface Current {
   formNo: number | null;
   clock: Clock | null;
   /** Judge only. */
-  my?: { sent: boolean; locked?: boolean; draft?: ScoreEntry[] };
+  my?: { sent: boolean; locked?: boolean; draft?: ScoreEntry[]; /** Corners this judge has already sent. */ sentCorners?: Corner[] };
   /** Operator and chief only. */
   submissions?: { sent: number; total: number };
   bout?: { roundName?: string };

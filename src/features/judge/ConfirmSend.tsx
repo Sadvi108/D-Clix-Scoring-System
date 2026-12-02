@@ -12,9 +12,11 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
   const v = j.view;
   if (!j.confirming || !j.sheet) return null;
   const free = v.mode === 'freestyle';
-  const pk = !!v.chung && !!v.hong;
-  const sides: Side[] = pk ? ['chung', 'hong'] : ['chung'];
+  // Only the athletes this judge still scores (one may be out of the form or already sent).
+  const sides = (['chung', 'hong'] as Side[]).filter((sd) => !!v[sd] && !v[sd]!.closed);
+  const pk = sides.length > 1;
   const [first, second] = j.sheet.sections;
+  const keys = first.keys ?? [];
   return (
     <CenterSheet title="Send your score?" subtitle={`Game ${v.gameNo} · ${v.formName}${v.formCount > 1 ? ` · Form ${v.formNo} of ${v.formCount}` : ''}`} onClose={j.cancelSend} width={pk ? 620 : 460}>
       <KeypadCapture onAction={(a) => { if (a.kind === 'send') j.confirmSend(); else if (a.kind === 'cancel') j.cancelSend(); }} />
@@ -25,10 +27,14 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
           const cl = side.calc;
           return (
             <View key={sd} style={{ flex: 1, gap: 4 }}>
-              <Txt v="label" color={pk ? (sd === 'chung' ? 'chungText' : 'hongText') : 'chungText'} numberOfLines={1}>{side.athlete.name}</Txt>
+              <Txt v="label" color={v.chung && v.hong ? (sd === 'chung' ? 'chungText' : 'hongText') : 'chungText'} numberOfLines={1}>{side.athlete.name}</Txt>
               <Row k={first.label} v={f1(cl ? (free ? cl.techSum : cl.acc) : null)} />
               <Row k={second?.label ?? 'Presentation'} v={f1(cl?.ok ? (free ? cl.presSum : cl.pres) : null)} />
               {free && cl && cl.ded > 0 ? <Row k="Deductions" v={`−${f1(cl.ded)}`} /> : null}
+              {keys.filter((k) => (side.local.ded[k.code] ?? 0) > 0).map((k) => {
+                const n = side.local.ded[k.code] ?? 0;
+                return <Txt key={k.code} v="caption" color="inkMuted">{`${k.label} × ${n} (−${f1(n * Math.abs(k.value))})`}</Txt>;
+              })}
               <Row k="Total" v={f1(cl?.ok ? cl.tot : null)} strong />
             </View>
           );

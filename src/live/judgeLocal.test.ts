@@ -136,3 +136,14 @@ test('restore takes the tap counts from the draft; without them earlier taps are
   // RED had deductions but no tap record: never shown as zero, so taps/undos are not sent.
   assert.deepEqual(p.find((s) => s.corner === 'RED'), { corner: 'RED', deductions: { ACC_01: 1 }, items: {} });
 });
+
+test('a new attempt (restart, re-perform, rematch) starts empty and restores its own draft', () => {
+  const { local } = setup();
+  const first: LocalCtx = { ...ctx, attempt: '11.21' };
+  const again: LocalCtx = { ...ctx, attempt: '12.21' };
+  local.tap(first, 'BLUE', 'ACC_01');
+  assert.deepEqual(local.get(again, 'BLUE').ded, {});
+  local.restore(again, [{ corner: 'BLUE', deductions: { ACC_03: 1 }, items: {}, taps: { ACC_03: 1 }, undos: {} }]);
+  assert.deepEqual(local.get(again, 'BLUE').ded, { ACC_03: 1 });
+  assert.deepEqual(local.get(first, 'BLUE').ded, { ACC_01: 1 });
+});

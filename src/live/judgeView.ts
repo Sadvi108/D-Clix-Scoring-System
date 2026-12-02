@@ -4,6 +4,7 @@
 import type { Corner, RingState, Sheet, SheetKey } from '../api/types';
 import { clockView, type ClockView } from './clock';
 import type { OutboxEvent } from './outbox';
+import { closedFor } from './judgeAthletes';
 import { calc, missingItems, type Calc, type Local } from './sheetCalc';
 
 export type Side = 'chung' | 'hong';
@@ -13,7 +14,8 @@ export type JudgeSendState = 'incomplete' | 'ready' | 'sending' | 'sent' | 'fail
 
 /** Fits the athlete plate of `src/ui/match.tsx`. */
 export interface PlateAthlete { entryId: string; name: string; nat: string; members?: string[] }
-export interface SideView { corner: Corner; athlete: PlateAthlete; local: Local; calc: Calc | null; can: Record<string, boolean> }
+/** `closed`: nothing to score for this athlete — out of the form, or already sent by this judge. */
+export interface SideView { corner: Corner; athlete: PlateAthlete; local: Local; calc: Calc | null; can: Record<string, boolean>; closed: 'SENT' | 'OUT' | null }
 export interface JudgeNotice { icon: 'clock' | 'pause' | 'check' | 'alert'; text: string }
 
 export interface JudgeView {
@@ -78,18 +80,20 @@ export function buildJudgeView(i: JudgeViewInput): JudgeView {
     const a = cur?.athletes.find((x) => x.corner === corner);
     if (!a) return null;
     const local = i.local(corner);
-    const cl = i.sheet ? calc(i.sheet, local) : null;
+    const closed = cur ? closedFor(cur, corner) : null;
+    const cl = i.sheet && !closed ? calc(i.sheet, local) : null;
     return {
       corner,
       athlete: { entryId: String(a.entryId), name: a.name, nat: a.team ?? '', members: a.members },
       local,
       calc: cl,
-      can: Object.fromEntries(sorted.map((k) => [k.code, canTap(k, cl, (i.sheet?.sections[0]?.items?.length ?? 0) > 0)])),
+      can: Object.fromEntries(sorted.map((k) => [k.code, !closed && canTap(k, cl, (i.sheet?.sections[0]?.items?.length ?? 0) > 0)])),
+      closed,
     };
   };
   const chung = cur ? side(cur.athletes.some((a) => a.corner === 'BLUE') ? 'BLUE' : 'SOLO') : null;
   const hong = cur ? side('RED') : null;
-  const missing = i.sheet ? missingItems(i.sheet, [chung, hong].filter((s): s is SideView => !!s).map((s) => s.local)) : 0;
+  const missing = i.sheet ? missingItems(i.sheet, [chung, hong].filter((s): s is SideView => !!s && !s.closed).map((s) => s.local)) : 0;
 
   // The sheet of the current form decides (a cut-off game can mix Freestyle and Recognized forms);
   // the game's `free` flag only stands in until that sheet has loaded.

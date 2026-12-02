@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { Corner } from '@/api/types';
 import { judgeLocal, loadSheet, outbox, outboxNotice, poller, retrySheet, sheetKey, sheets, useLive, useOutbox, useSession, useTexts } from '@/live';
+import { attemptKey, openCorners } from '@/live/judgeAthletes';
 import type { LocalCtx } from '@/live/judgeLocal';
 import { buildJudgeView } from '@/live/judgeView';
 import { useStore } from '@/live/useStore';
@@ -31,8 +32,10 @@ export function useJudgeLive(): JudgeModel {
   const method = cur?.method ?? null;
   const hasDraft = !!cur?.my?.draft;
   const lang = tx.lang;
+  // Only the athletes this judge still scores, keyed by the attempt (a restart starts a new one).
+  const attempt = cur ? attemptKey(cur) : '';
   const ctx: LocalCtx | null = cur && ring
-    ? { ring, gameId: cur.gameId, formNo: cur.formNo ?? 1, corners: cur.athletes.map((a) => a.corner) }
+    ? { ring, gameId: cur.gameId, formNo: cur.formNo ?? 1, corners: openCorners(cur), attempt }
     : null;
   const key = gameId ? sheetKey(gameId, formNo) : null;
   const raw = key ? sh.byKey[key] : undefined;
@@ -48,12 +51,12 @@ export function useJudgeLive(): JudgeModel {
   }, [raw, key, gameId, formNo]);
 
   // Restore only when the form or the presence of a saved draft changes, not on every poll.
-  const cornerKey = cur ? cur.athletes.map((a) => a.corner).join(',') : '';
+  const cornerKey = cur ? openCorners(cur).join(',') : '';
   useEffect(() => {
     if (!ring || !gameId) return;
     const draft = poller.store.get().state?.current?.my?.draft;
-    judgeLocal.restore({ ring, gameId, formNo: formNo ?? 1, corners: cornerKey.split(',').filter(Boolean) as Corner[] }, draft);
-  }, [ring, gameId, formNo, cornerKey, hasDraft]);
+    judgeLocal.restore({ ring, gameId, formNo: formNo ?? 1, corners: cornerKey.split(',').filter(Boolean) as Corner[], attempt }, draft);
+  }, [ring, gameId, formNo, cornerKey, hasDraft, attempt]);
 
   const sheet = raw && raw !== 'loading' ? raw : null;
   const queued = !!ctx && box.jobs.some((j) => j.ring === ctx.ring && j.gameId === ctx.gameId && j.formNo === ctx.formNo);

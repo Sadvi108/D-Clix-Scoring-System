@@ -163,3 +163,12 @@ test('mode follows the sheet of the current form, not the game-wide free flag', 
   assert.equal(buildJudgeView(input(mixed, { sheet: { ...recognizedSheet, formNo: 1 } })).mode, 'freestyle');
   assert.equal(buildJudgeView(input(mixed, { sheet: null })).mode, 'freestyle');
 });
+
+test('a closed athlete (out of the form, or sent by this judge) is locked and not counted as missing', () => {
+  const pk = { ...pkCurrent, my: { sent: false, sentCorners: ['RED' as const] } };
+  const v = buildJudgeView(input(pk, { sheet: recognizedSheet }));
+  assert.equal(v.hong?.closed, 'SENT');
+  assert.equal(v.chung?.closed, null);
+  assert.ok(Object.values(v.hong!.can).every((x) => x === false));
+  assert.equal(v.missing, buildJudgeView(input({ ...pkCurrent, athletes: pkCurrent.athletes.filter((a) => a.corner !== 'RED') }, { sheet: recognizedSheet })).missing);
+});

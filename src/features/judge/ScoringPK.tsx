@@ -33,6 +33,8 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
   if (!j.sheet || !v.chung || !v.hong) return null;
   const by = (sd: Side) => v[sd]!;
   const athlete = (sd: Side) => by(sd).athlete;
+  // Nothing to score for this athlete: already sent by this judge, or out of the form.
+  const closedNote = (sd: Side) => (by(sd).closed === 'SENT' ? 'Sent for this athlete' : by(sd).closed === 'OUT' ? 'Out of this form' : undefined);
   const accSec = j.sheet.sections[0];
   const items = j.sheet.sections[1].items;
   const { major, minor } = v.keys;
@@ -51,8 +53,8 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
     const m = by(side);
     return (
       <View style={{ width: keyCol, gap }}>
-        {major ? <DeductionPad side={side} countLeft={side === R} kind="major" value={Math.abs(major.value)} count={m.local.ded[major.code] ?? 0} height={majorH} disabled={locked || !m.can[major.code]} onTap={() => j.tap(side, major.code)} onUndo={() => j.undo(side, major.code)} undoDisabled={locked} /> : null}
-        {minor ? <DeductionPad side={side} countLeft={side === R} kind="minor" value={Math.abs(minor.value)} count={m.local.ded[minor.code] ?? 0} height={minorH} disabled={locked || !m.can[minor.code]} onTap={() => j.tap(side, minor.code)} onUndo={() => j.undo(side, minor.code)} undoDisabled={locked} /> : null}
+        {major ? <DeductionPad side={side} countLeft={side === R} kind="major" value={Math.abs(major.value)} count={m.local.ded[major.code] ?? 0} height={majorH} disabled={locked || !m.can[major.code]} onTap={() => j.tap(side, major.code)} onUndo={() => j.undo(side, major.code)} undoDisabled={locked || !!m.closed} /> : null}
+        {minor ? <DeductionPad side={side} countLeft={side === R} kind="minor" value={Math.abs(minor.value)} count={m.local.ded[minor.code] ?? 0} height={minorH} disabled={locked || !m.can[minor.code]} onTap={() => j.tap(side, minor.code)} onUndo={() => j.undo(side, minor.code)} undoDisabled={locked || !!m.closed} /> : null}
       </View>
     );
   };
@@ -76,9 +78,9 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
       <MatchBar onHome={() => router.push('/ring-status')} compact={compact} matchNo={v.gameNo} ring={`Ring ${v.ring}`} category={compact ? `${v.category.replace('Male Under', 'Male U')} · ${v.round.replace('Round of ', 'R')}` : v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={v.conn ? 'online' : 'offline'} />
       {notice ? <LockBanner icon={notice.icon} text={notice.text} /> : null}
       <View style={[styles.plates, { paddingHorizontal: space[4], paddingTop: compact ? 6 : 12, gap }]}>
-        <View style={{ flex: 1, minWidth: 0 }}><AthletePlate side={L} mirror={false} athlete={athlete(L)} accuracy={accOf(L)} presentation={presOf(L)} compact={compact} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}><AthletePlate side={L} mirror={false} athlete={athlete(L)} accuracy={accOf(L)} presentation={presOf(L)} compact={compact} note={closedNote(L)} /></View>
         <FormClock time={v.clock.text} form={v.formName} formNo={v.formNo} formCount={v.formCount} compact={compact} running={v.clock.running} />
-        <View style={{ flex: 1, minWidth: 0 }}><AthletePlate side={R} mirror athlete={athlete(R)} accuracy={accOf(R)} presentation={presOf(R)} compact={compact} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}><AthletePlate side={R} mirror athlete={athlete(R)} accuracy={accOf(R)} presentation={presOf(R)} compact={compact} note={closedNote(R)} /></View>
       </View>
 
       <View style={[styles.body, { paddingHorizontal: space[4], paddingTop: compact ? 8 : 12, gap }]} onLayout={(e) => setBodyH(e.nativeEvent.layout.height - (compact ? 8 : 12))}>
@@ -96,14 +98,14 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
           {items.map((it) => (
             <View key={it.code} style={styles.row}>
               <View style={styles.stepCol}>
-                <ScoreChip side={L} compact={compact} label={it.label} value={toTenths(by(L).local.items[it.code])} disabled={locked} onPress={() => setGrid(L)} />
+                <ScoreChip side={L} compact={compact} label={it.label} value={toTenths(by(L).local.items[it.code])} disabled={locked || !!by(L).closed} onPress={() => setGrid(L)} />
               </View>
               <View style={styles.lbl}>
                 <Txt v="label" style={{ textAlign: 'center', fontSize: compact ? 12 : 14, lineHeight: compact ? 15 : 18 }}>{it.label}</Txt>
                 <Txt v="caption" color="inkMuted" style={{ textAlign: 'center', fontSize: compact ? 11 : 12 }}>{it.hint ?? `${it.min.toFixed(1)} – ${it.max.toFixed(1)}`}</Txt>
               </View>
               <View style={styles.stepCol}>
-                <ScoreChip side={R} compact={compact} label={it.label} value={toTenths(by(R).local.items[it.code])} disabled={locked} onPress={() => setGrid(R)} />
+                <ScoreChip side={R} compact={compact} label={it.label} value={toTenths(by(R).local.items[it.code])} disabled={locked || !!by(R).closed} onPress={() => setGrid(R)} />
               </View>
             </View>
           ))}

@@ -60,8 +60,10 @@ export function mmss(sec: number) {
 }
 
 /** Athlete identity with the judge's own running Accuracy / Presentation / Total. Hong mirrors Chung. */
-export function AthletePlate({ side, athlete, tag, accuracy, presentation, compact, showScores = true, mirror: mirrorProp }: {
+export function AthletePlate({ side, athlete, tag, accuracy, presentation, compact, showScores = true, mirror: mirrorProp, note }: {
   side: Side | 'solo'; athlete: Athlete; tag?: string; accuracy?: number | null; presentation?: number | null; compact?: boolean; showScores?: boolean;
+  /** Shown instead of the scores (e.g. 'Out of this form'). */
+  note?: string;
   /** Lay out right-to-left (the plate sits on the right of the screen). Defaults to Hong. */
   mirror?: boolean;
 }) {
@@ -75,8 +77,8 @@ export function AthletePlate({ side, athlete, tag, accuracy, presentation, compa
   // A narrow plate (PK on a tablet in portrait) puts the scores under the name, so the name and
   // team keep their room instead of running into the score cells.
   const [width, setWidth] = useState(0);
-  const stack = showScores && !compact && width > 0 && width < 380;
-  const scores = showScores ? (
+  const stack = showScores && !note && !compact && width > 0 && width < 380;
+  const scores = note ? <Txt v="label" color="inkMuted">{note}</Txt> : showScores ? (
     <View style={[styles.scores, mirror && { flexDirection: 'row-reverse' }]}>
       <Cell k="Acc" v={f1(accuracy)} compact={compact} />
       <Cell k="Pres" v={f1(presentation)} compact={compact} />
