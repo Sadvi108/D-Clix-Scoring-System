@@ -24,7 +24,7 @@ export type OutboxEvent =
 const KEY = 'dclix.outbox';
 // Anything that may succeed later keeps the job. Auth codes keep it too: the session signs out
 // elsewhere and the job is resent after the judge logs in again.
-const KEEP_CODES = ['OFFLINE', 'RATE_LIMITED', 'SERVER_ERROR', 'AUTH_REQUIRED', 'TOKEN_EXPIRED', 'RESEATED'];
+const KEEP_CODES = ['OFFLINE', 'RATE_LIMITED', 'SERVER_ERROR', 'MAINTENANCE', 'AUTH_REQUIRED', 'TOKEN_EXPIRED', 'RESEATED'];
 const retryable = (e: unknown) =>
   !(e instanceof ApiError) ||
   KEEP_CODES.includes(e.code) ||

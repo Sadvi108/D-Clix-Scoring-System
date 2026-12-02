@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { loadDeviceSettings } from '@/device/settings';
+import { MaintenanceCover } from '@/features/maintenance/MaintenanceCover';
 import { startLive } from '@/live';
 import { palettes } from '@/theme/tokens';
 
@@ -41,6 +42,7 @@ export default function RootLayout() {
     <>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palettes.arena.ground }, animation: 'fade' }} />
+      <MaintenanceCover />
     </>
   );
 }

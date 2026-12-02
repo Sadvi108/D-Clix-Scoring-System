@@ -1,12 +1,13 @@
 // The live services the screens use, wired to fetch, AsyncStorage and this device.
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { createClient, type FetchLike } from '@/api/client';
+import { ApiError, createClient, type FetchLike } from '@/api/client';
 import { makeEndpoints } from '@/api/endpoints';
 import type { DeviceInfo, Sheet } from '@/api/types';
 import { getDeviceSettings } from '@/device/settings';
 import { createJudgeLocal } from './judgeLocal';
 import { lostRing } from './lostRing';
+import { createMaintenance } from './maintenance';
 import { asyncStorageKV } from './kvAsync';
 import { createOutbox, type OutboxEvent } from './outbox';
 import { createRingPoller } from './ringState';
@@ -26,14 +27,31 @@ export const baseUrl = () => getDeviceSettings().serverUrl || process.env.EXPO_P
 let sessionToken: () => string | null = () => null;
 let currentLang: () => string = () => 'en';
 
-const request = createClient({
+const rawRequest = createClient({
   fetch: fetch as unknown as FetchLike,
   baseUrl,
   token: () => sessionToken(),
   lang: () => currentLang(),
   appVersion: APP_VERSION,
 });
+/** Every call: a MAINTENANCE answer turns on the maintenance cover (the call still fails as usual). */
+const request: typeof rawRequest = <T,>(method: Parameters<typeof rawRequest>[0], path: string, body?: unknown) =>
+  rawRequest<T>(method, path, body).catch((e: unknown): never => {
+    if (e instanceof ApiError && e.code === 'MAINTENANCE') maintenance.enter((e.params.note as string | undefined) ?? e.message);
+    throw e;
+  });
 export const api = makeEndpoints(request);
+
+/** Maintenance mode: the cover over every screen, and the /meta check that lifts it. */
+export const maintenance = createMaintenance({
+  meta: () => api.meta(PLATFORM, APP_VERSION),
+  every: (fn, ms) => setInterval(fn, ms),
+  stop: (h) => clearInterval(h as ReturnType<typeof setInterval>),
+  onOver: () => {
+    if (session.store.get().profile?.ring) void poller.pollNow();
+    if (outbox.count()) void outbox.flush();
+  },
+});
 
 export const texts = createTexts({ api, kv: asyncStorageKV });
 currentLang = () => texts.lang();
@@ -153,6 +171,7 @@ export function startLive() {
   if (started) return;
   started = true;
   void texts.init();
+  void maintenance.check();
   void outbox.load().then(() => outbox.flush());
 
   // Poll while an official holds a ring; stop when signed out or ring-less.
@@ -189,3 +208,4 @@ export const useLive = () => useStore(poller.store);
 export const useOutbox = () => useStore(outbox.store);
 export const useTexts = () => useStore(texts.store);
 export const useRingNeeded = () => useStore(ringNeeded);
+export const useMaintenance = () => useStore(maintenance.store);

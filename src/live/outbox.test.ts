@@ -93,6 +93,7 @@ test('transient and auth failures keep the job, whatever the http status', async
     new ApiError('AUTH_REQUIRED', 'x', 401),
     new ApiError('TOKEN_EXPIRED', 'x', 401),
     new ApiError('RESEATED', 'x', 401),
+    new ApiError('MAINTENANCE', 'x', 423),
     new TypeError('boom'),
   ];
   for (const err of errors) {
