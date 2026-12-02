@@ -13,8 +13,8 @@ export function MaintenanceCover() {
   return (
     <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: c.ground }]} accessibilityViewIsModal accessibilityRole="alert">
       <Icon name="clock" size={40} color={c.gold} />
-      <Txt v="title" color={c.ink} style={{ textAlign: 'center' }}>Maintenance</Txt>
-      <Txt v="body" color={c.ink} style={styles.text}>{m.note || 'The scoring server is under maintenance.'}</Txt>
+      <Txt v="title" color={c.ink} style={{ textAlign: 'center' }}>Under maintenance</Txt>
+      <Txt v="body" color={c.ink} style={styles.text}>{m.note || 'The system is under maintenance.'}</Txt>
       <Txt v="caption" color={c.inkMuted} style={styles.text}>You stay signed in, and scores on this tablet are kept. This screen closes by itself when the server is back.</Txt>
     </View>
   );

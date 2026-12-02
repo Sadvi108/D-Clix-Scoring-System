@@ -11,8 +11,8 @@ test('the server still has the official on a ring: carry on', () => {
 });
 
 test('a judge without a seat, or no ring: choose a ring, saying why', () => {
-  assert.deepEqual(lostRing('2026-12-01', p({})), { kind: 'choose', message: 'New competition day (2026-12-02). Choose your ring.' });
-  assert.deepEqual(lostRing('2026-12-02', p({})), { kind: 'choose', message: 'Your seat was freed. Choose a ring.' });
-  assert.deepEqual(lostRing('2026-12-02', p({ ring: 'A', seat: null })), { kind: 'choose', message: 'Your seat was freed. Choose a ring.' });
-  assert.deepEqual(lostRing(undefined, p({})), { kind: 'choose', message: 'Your seat was freed. Choose a ring.' });
+  assert.deepEqual(lostRing('2026-12-01', p({})), { kind: 'choose', message: 'A new competition day (2026-12-02). Please choose your ring again.' });
+  assert.deepEqual(lostRing('2026-12-02', p({})), { kind: 'choose', message: 'Your ring or seat was released. Please choose again.' });
+  assert.deepEqual(lostRing('2026-12-02', p({ ring: 'A', seat: null })), { kind: 'choose', message: 'Your ring or seat was released. Please choose again.' });
+  assert.deepEqual(lostRing(undefined, p({})), { kind: 'choose', message: 'Your ring or seat was released. Please choose again.' });
 });

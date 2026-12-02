@@ -239,13 +239,13 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms }:
   const athlete = v.athletes[0]?.name ?? 'The athlete';
   const noShow = () => ask({
     title: 'Record a no-show?',
-    text: `${athlete} did not appear and is recorded as a no-show.`,
+    text: 'For an athlete who has not performed at all. The ring moves to the next game.',
     reason: 'Reason', reasonRequired: true, okLabel: 'Record no-show',
     go: (reason) => void run('No-show', () => api.noShow(gameId, reason), 'No-show recorded'),
   });
   const withdraw = () => ask({
     title: 'Withdraw the athlete?',
-    text: `${athlete} is withdrawn from this round. Forms already scored stay in the record.`,
+    text: `${athlete} cannot continue. Scores already released stay on record, the forms left are marked Withdrawn, and the athlete gets no rank. The ring moves to the next game.`,
     reason: 'Reason', reasonRequired: true, okLabel: 'Withdraw', danger: true,
     go: (reason) => void run('Withdraw', () => api.withdraw(gameId, reason), 'Withdrawal recorded'),
   });

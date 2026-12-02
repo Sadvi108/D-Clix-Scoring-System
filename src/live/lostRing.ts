@@ -8,6 +8,6 @@ export type LostRing = { kind: 'resume' } | { kind: 'choose'; message: string };
 export function lostRing(prevDate: string | null | undefined, p: Profile): LostRing {
   const onRing = !!p.ring && (p.role !== 'JUDGE' || p.seat != null);
   if (onRing) return { kind: 'resume' };
-  if (prevDate && p.date && prevDate !== p.date) return { kind: 'choose', message: `New competition day (${p.date}). Choose your ring.` };
-  return { kind: 'choose', message: 'Your seat was freed. Choose a ring.' };
+  if (prevDate && p.date && prevDate !== p.date) return { kind: 'choose', message: `A new competition day (${p.date}). Please choose your ring again.` };
+  return { kind: 'choose', message: 'Your ring or seat was released. Please choose again.' };
 }

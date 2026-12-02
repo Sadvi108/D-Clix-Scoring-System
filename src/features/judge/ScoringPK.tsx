@@ -34,7 +34,7 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
   const by = (sd: Side) => v[sd]!;
   const athlete = (sd: Side) => by(sd).athlete;
   // Nothing to score for this athlete: already sent by this judge, or out of the form.
-  const closedNote = (sd: Side) => (by(sd).closed === 'SENT' ? 'Sent for this athlete' : by(sd).closed === 'OUT' ? 'Out of this form' : undefined);
+  const closedNote = (sd: Side) => (by(sd).closed === 'SENT' ? 'Your score for this athlete is sent.' : by(sd).closed === 'OUT' ? 'This athlete is not performing this form.' : undefined);
   const accSec = j.sheet.sections[0];
   const items = j.sheet.sections[1].items;
   const { major, minor } = v.keys;
