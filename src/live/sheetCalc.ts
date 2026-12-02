@@ -2,8 +2,16 @@
 // as the web app). The server recomputes everything on send; its figures are the official ones.
 import type { Sheet, SheetFirstSection, SheetPresSection } from '../api/types';
 
-/** What the judge has tapped for one athlete: count per deduction key, value per item. */
-export interface Local { ded: Record<string, number>; items: Record<string, number> }
+/** What the judge has tapped for one athlete: count per deduction key, value per item. `taps` and
+ *  `undos` count every press of a key and of its undo (some events penalise on them); `noTaps` marks
+ *  deductions restored without a tap record, so the counts are unknown rather than zero. */
+export interface Local {
+  ded: Record<string, number>;
+  items: Record<string, number>;
+  taps?: Record<string, number>;
+  undos?: Record<string, number>;
+  noTaps?: boolean;
+}
 
 export interface Calc {
   /** First part after deductions (accuracy, or technical for Freestyle). */

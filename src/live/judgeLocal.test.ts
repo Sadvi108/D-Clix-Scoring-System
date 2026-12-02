@@ -47,8 +47,8 @@ test('payload has one entry per corner of the game', () => {
   const { local } = setup();
   local.tap(ctx, 'RED', 'ACC_03');
   assert.deepEqual(local.payload(ctx), [
-    { corner: 'BLUE', deductions: {}, items: {} },
-    { corner: 'RED', deductions: { ACC_03: 1 }, items: {} },
+    { corner: 'BLUE', deductions: {}, items: {}, taps: {}, undos: {} },
+    { corner: 'RED', deductions: { ACC_03: 1 }, items: {}, taps: { ACC_03: 1 }, undos: {} },
   ]);
 });
 
@@ -78,7 +78,7 @@ test('restore fills from the server draft once and never over local taps', () =>
     { corner: 'BLUE', deductions: { ACC_03: 2 }, items: { P1: 1.4 } },
     { corner: 'RED', deductions: { ACC_03: 9 }, items: {} },
   ]);
-  assert.deepEqual(local.get(ctx, 'BLUE'), { ded: { ACC_03: 2 }, items: { P1: 1.4 } });
+  assert.deepEqual(local.get(ctx, 'BLUE'), { ded: { ACC_03: 2 }, items: { P1: 1.4 }, taps: {}, undos: {}, noTaps: true });
   assert.deepEqual(local.get(ctx, 'RED').ded, { ACC_01: 1 });
   local.restore(ctx, [{ corner: 'BLUE', deductions: {}, items: {} }]);
   assert.deepEqual(local.get(ctx, 'BLUE').ded, { ACC_03: 2 });
@@ -108,4 +108,31 @@ test('canSave is asked with the pending form', () => {
   s.local.tap(ctx, 'BLUE', 'ACC_01');
   s.fire();
   assert.deepEqual(s.seen, [ctx]);
+});
+
+test('taps and undos are counted per key and sent with the draft and the score', () => {
+  const { local, saves, fire } = setup();
+  local.tap(ctx, 'BLUE', 'ACC_01');
+  local.tap(ctx, 'BLUE', 'ACC_01');
+  local.undo(ctx, 'BLUE', 'ACC_01');
+  local.undo(ctx, 'BLUE', 'ACC_03'); // nothing to undo: not counted
+  local.tap(ctx, 'BLUE', 'ACC_03');
+  fire();
+  const blue = saves[0].scores.find((s) => s.corner === 'BLUE');
+  assert.deepEqual(blue, { corner: 'BLUE', deductions: { ACC_01: 1, ACC_03: 1 }, items: {}, taps: { ACC_01: 2, ACC_03: 1 }, undos: { ACC_01: 1 } });
+  // A corner with no taps still says so (zero taps is a record, not "unknown").
+  assert.deepEqual(local.payload(ctx).find((s) => s.corner === 'RED'), { corner: 'RED', deductions: {}, items: {}, taps: {}, undos: {} });
+});
+
+test('restore takes the tap counts from the draft; without them earlier taps are unknown and left out', () => {
+  const { local } = setup();
+  local.restore(ctx, [
+    { corner: 'BLUE', deductions: { ACC_01: 2 }, items: {}, taps: { ACC_01: 3 }, undos: { ACC_01: 1 } },
+    { corner: 'RED', deductions: { ACC_01: 1 }, items: {} },
+  ]);
+  local.tap(ctx, 'BLUE', 'ACC_01');
+  const p = local.payload(ctx);
+  assert.deepEqual(p.find((s) => s.corner === 'BLUE'), { corner: 'BLUE', deductions: { ACC_01: 3 }, items: {}, taps: { ACC_01: 4 }, undos: { ACC_01: 1 } });
+  // RED had deductions but no tap record: never shown as zero, so taps/undos are not sent.
+  assert.deepEqual(p.find((s) => s.corner === 'RED'), { corner: 'RED', deductions: { ACC_01: 1 }, items: {} });
 });

@@ -28,7 +28,9 @@ export function createJudgeLocal(o: {
   const payload = (c: LocalCtx): ScoreEntry[] =>
     c.corners.map((corner) => {
       const L = get(c, corner);
-      return { corner, deductions: { ...L.ded }, items: { ...L.items } };
+      const e: ScoreEntry = { corner, deductions: { ...L.ded }, items: { ...L.items } };
+      if (!L.noTaps) { e.taps = { ...(L.taps ?? {}) }; e.undos = { ...(L.undos ?? {}) }; }
+      return e;
     });
 
   function scheduleSave(c: LocalCtx) {
@@ -53,13 +55,13 @@ export function createJudgeLocal(o: {
     payload,
     tap(c: LocalCtx, corner: Corner, code: string) {
       const L = get(c, corner);
-      put(c, corner, { ...L, ded: { ...L.ded, [code]: (L.ded[code] ?? 0) + 1 } });
+      put(c, corner, { ...L, ded: { ...L.ded, [code]: (L.ded[code] ?? 0) + 1 }, taps: { ...L.taps, [code]: (L.taps?.[code] ?? 0) + 1 } });
     },
     undo(c: LocalCtx, corner: Corner, code: string) {
       const L = get(c, corner);
       const n = L.ded[code] ?? 0;
       if (n <= 0) return;
-      put(c, corner, { ...L, ded: { ...L.ded, [code]: n - 1 } });
+      put(c, corner, { ...L, ded: { ...L.ded, [code]: n - 1 }, undos: { ...L.undos, [code]: (L.undos?.[code] ?? 0) + 1 } });
     },
     setItems(c: LocalCtx, corner: Corner, items: Record<string, number>) {
       const L = get(c, corner);
@@ -75,7 +77,16 @@ export function createJudgeLocal(o: {
         const values = { ...s.values };
         for (const d of draft) {
           const k = key(c, d.corner);
-          if (!values[k]) values[k] = { ded: { ...(d.deductions ?? {}) }, items: { ...(d.items ?? {}) } };
+          if (values[k]) continue;
+          const ded = { ...(d.deductions ?? {}) };
+          const known = !!(d.taps && d.undos);
+          values[k] = {
+            ded,
+            items: { ...(d.items ?? {}) },
+            taps: { ...(d.taps ?? {}) },
+            undos: { ...(d.undos ?? {}) },
+            noTaps: !known && Object.values(ded).some((n) => n > 0),
+          };
         }
         return { values };
       });

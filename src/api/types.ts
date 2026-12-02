@@ -61,7 +61,14 @@ export interface Clock {
 /** One athlete's figures as the ring state carries them (seat drafts and sent scores). */
 export interface FigureLine { corner: Corner; accuracy: string | null; presentation: string | null; total?: string | null }
 /** What a judge has tapped: count per deduction key, value per item. */
-export interface ScoreEntry { corner: Corner; deductions: Record<string, number>; items: Record<string, number> }
+export interface ScoreEntry {
+  corner: Corner;
+  deductions: Record<string, number>;
+  items: Record<string, number>;
+  /** Every press of a deduction key and of its undo (portal Dec 2026). Left out when not known. */
+  taps?: Record<string, number>;
+  undos?: Record<string, number>;
+}
 
 export interface Current {
   gameId: string;
