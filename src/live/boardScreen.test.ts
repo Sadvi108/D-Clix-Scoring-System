@@ -55,10 +55,11 @@ test('auto: the game that just ended, then the ranking; a no-show shows a messag
   assert.equal(r.scene, 'result');
   assert.ok(r.body.kind === 'solo' && r.body.final === '8.45' && r.body.rank === 'Current rank: 3' && r.body.cards[0].accHead === 'TECH');
   assert.equal(r.next, 'Next: 4 SAMPLE SOLO');
-  const ranking = { gameNo: 3, status: 'PROGRESS' as const, done: 3, total: 7, agoMs: 26000, rows: [{ rank: 1, name: 'A', total: '8.75', latest: false }, { rank: null, name: 'B', status: 'NO_SHOW' }] };
+  const ranking = { gameNo: 3, status: 'PROGRESS' as const, done: 3, total: 7, agoMs: 26000, rows: [{ rank: 1, name: 'A', total: '8.75', acc: '5.10', pres: '3.65', latest: false }, { rank: null, name: 'B', status: 'NO_SHOW' }] };
   const rk = buildBoardScreen(feed({ current: next, lastResult: { ...last, agoMs: 26000 }, ranking }), 0);
   assert.equal(rk.scene, 'ranking');
   assert.ok(rk.body.kind === 'ranking' && rk.body.done === '3 of 7 completed' && rk.body.rows[1].state === 'No-show');
+  assert.ok(rk.body.kind === 'ranking' && rk.body.rows[0].acc === '5.10' && rk.body.rows[0].pres === '3.65' && rk.body.rows[1].acc === null);
   const out = buildBoardScreen(feed({ current: next, lastOutcome: { gameNo: 3, outcome: 'NO_SHOW', agoMs: 500, athletes: [{ corner: 'SOLO', name: 'SAMPLE SOLO' }] } }), 0);
   assert.deepEqual(out.body, { kind: 'message', title: 'SAMPLE SOLO', sub: 'No-show' });
 });

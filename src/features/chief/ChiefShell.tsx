@@ -9,19 +9,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLinkPill } from '@/device/network';
 import { toggleSides, usePkSides } from '@/features/judge/sideLayout';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
-import { session, texts, useSession, useTexts } from '@/live';
+import { session, texts, useLive, useSession, useTexts } from '@/live';
 import { homeFor } from '@/live/routes';
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { confirm } from '@/ui/confirm';
 import { Button, Icon, RuleBadge, StatusPill, Txt, type IconName } from '@/ui/primitives';
 
-export type ChiefTab = 'rings' | 'history' | 'rounds';
-const TABS: { id: ChiefTab; label: string; icon: IconName; href: '/chief' | '/chief/history' | '/chief/rounds' }[] = [
+export type ChiefTab = 'rings' | 'history' | 'rounds' | 'day';
+const TABS: { id: ChiefTab; label: string; icon: IconName; href: '/chief' | '/chief/history' | '/chief/rounds' | '/chief/day' }[] = [
   { id: 'rings', label: 'All rings', icon: 'menu', href: '/chief' },
   { id: 'history', label: 'History', icon: 'list', href: '/chief/history' },
   { id: 'rounds', label: 'Rounds', icon: 'award', href: '/chief/rounds' },
+  { id: 'day', label: 'Day end', icon: 'check', href: '/chief/day' },
 ];
+/** Chief-only pages: All rings and Day end. */
+const CHIEF_ONLY: ChiefTab[] = ['rings', 'day'];
 
 export function ChiefShell({ tab, children }: { tab: ChiefTab; children: ReactNode }) {
   const sess = useSession();
@@ -30,7 +33,7 @@ export function ChiefShell({ tab, children }: { tab: ChiefTab; children: ReactNo
   }
   if (sess.status === 'signedOut' || !sess.profile) return <Redirect href="/sign-in" />;
   // The operator also has History and Rounds / Results (as in the portal); All rings is the chief's.
-  const allowed = sess.profile.role === 'CHIEF' || (sess.profile.role === 'OPERATOR' && tab !== 'rings');
+  const allowed = sess.profile.role === 'CHIEF' || (sess.profile.role === 'OPERATOR' && !CHIEF_ONLY.includes(tab));
   if (!allowed) return <Redirect href={homeFor(sess.profile)} />;
   return (
     <ThemeProvider name="daylight">
@@ -50,15 +53,18 @@ function Frame({ tab, children }: { tab: ChiefTab; children: ReactNode }) {
   const p = useSession().profile;
   const [menu, setMenu] = useState(false);
   const chief = p?.role === 'CHIEF';
+  // Rounds waiting for the chief to confirm who goes through: a count on the Rounds tab (portal Dec 2026).
+  const liveState = useLive().state;
+  const pend = chief ? liveState?.pending?.count ?? 0 : 0;
   const nav = (
     <View style={[styles.nav, !wide && { paddingHorizontal: space[4], paddingBottom: space[2] }]} accessibilityRole="tablist">
-      {TABS.filter((t) => chief || t.id !== 'rings').map((t) => {
+      {TABS.filter((t) => chief || !CHIEF_ONLY.includes(t.id)).map((t) => {
         const on = t.id === tab;
         return (
           <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => router.dismissTo(t.href)}
             style={({ pressed }) => [styles.tab, { backgroundColor: on ? c.ink : pressed ? c.surfaceRaised : c.surface, borderColor: on ? c.ink : c.controlBorder }, !wide && { flex: 1 }]}>
             <Icon name={t.icon} size={16} color={on ? c.surface : c.ink} />
-            <Txt v="label" color={on ? c.surface : 'ink'}>{t.label}</Txt>
+            <Txt v="label" color={on ? c.surface : t.id === 'rounds' && pend ? 'alertText' : 'ink'}>{t.label}{t.id === 'rounds' && pend ? ` (${pend})` : ''}</Txt>
           </Pressable>
         );
       })}

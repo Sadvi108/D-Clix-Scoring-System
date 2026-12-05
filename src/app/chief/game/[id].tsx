@@ -1,13 +1,16 @@
 // Chief · One finished game from GET /history/{id}: result per athlete, every referee's figures per
-// form (the review block), and the audit trail. Read-only; corrections are made in TMS.
+// form (the review block), and the audit trail. Corrections are made in TMS; the chief can undo a cut-off
+// withdraw / no-show recorded by mistake (portal Dec 2026).
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { ActionSheet } from '@/features/console/ActionSheet';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ChiefShell } from '@/features/chief/ChiefShell';
 import { ToneTag } from '@/features/chief/ToneTag';
 import { ReviewTable, TapsPanel } from '@/features/console/panels';
 import { usePkSides } from '@/features/judge/sideLayout';
-import { api } from '@/live';
-import { auditLines, outcomeTag, winnerName } from '@/live/chiefView';
+import { api, useSession } from '@/live';
+import { auditLines, canUndoOutcome, catLineOf, outcomeTag, winnerName } from '@/live/chiefView';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
@@ -28,6 +31,9 @@ function Detail() {
   const { swapped } = usePkSides();
   const { id, ring } = useLocalSearchParams<{ id: string; ring?: string }>();
   const { data, error, reload } = usePolled(() => api.historyGame(id, ring), 0, [id, ring]);
+  const role = useSession().profile?.role ?? 'JUDGE';
+  const [undoing, setUndoing] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const back = <Button label="‹  History" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chief/history'))} />;
   if (!data) return <>{back}<Notice text={error} />{error ? <Button label="Try again" variant="secondary" onPress={reload} /> : <Txt v="body" color="inkMuted">Loading…</Txt>}</>;
   const g = data.game;
@@ -45,10 +51,28 @@ function Detail() {
         {back}
         <View style={{ flex: 1, minWidth: 220 }}>
           <Txt v="title" style={{ fontSize: 24 }} numberOfLines={2}>{g.gameNo} · {g.label}</Txt>
-          <Txt v="caption" color="inkMuted">{[g.ring ? `Ring ${g.ring}` : null, pk ? 'PK' : 'Cut-off', g.roundName, g.stopped ? 'stopped' : null, g.finishedAt ? `finished ${hms(g.finishedAt)}` : null].filter(Boolean).join(' · ')}</Txt>
+          <Txt v="caption" color="inkMuted">{[g.ring ? `Ring ${g.ring}` : null, catLineOf(g), pk ? 'PK' : 'Cut-off', g.roundName, g.stopped ? 'stopped' : null, g.finishedAt ? `finished ${hms(g.finishedAt)}` : null].filter(Boolean).join(' · ')}</Txt>
+          {g.reason ? <Txt v="caption">Reason: {g.reason}</Txt> : null}
         </View>
         <ToneTag label={tag.label} tone={tag.tone} />
       </View>
+      <Notice text={msg?.text ?? null} tone={msg?.ok ? 'ok' : 'alert'} />
+      {canUndoOutcome(g, role) ? <Button label="Undo (put the athlete back)" variant="secondary" onPress={() => setUndoing(true)} style={{ alignSelf: 'flex-start' }} /> : null}
+      {undoing ? (
+        <ActionSheet
+          title="Undo this withdraw / no-show?"
+          text="The athlete is put back in the game and it returns to the ring. The reason is kept in the audit."
+          reason="Reason" reasonRequired okLabel="Undo" danger
+          onClose={() => setUndoing(false)}
+          onConfirm={(reason) => {
+            setUndoing(false);
+            api.undoOutcome(g.gameId, reason, g.ring ?? ring).then(
+              (x) => { setMsg({ ok: true, text: x?.plays === 'AFTER_CURRENT' ? 'Another game is being scored: this game plays right after it' : 'Game is back in the queue' }); reload(); },
+              (e: unknown) => setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }),
+            );
+          }}
+        />
+      ) : null}
       {win ? <Txt v="heading" color="goldText">Winner: {win}</Txt> : null}
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[4] }}>
         {athletes.map((a) => {

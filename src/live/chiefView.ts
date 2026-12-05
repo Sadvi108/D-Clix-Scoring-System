@@ -88,6 +88,8 @@ export function historyRow(g: HistoryGame): HistoryRow {
   };
 }
 
+export const catLineOf = (g: HistoryGame) => catOf(g.cat)?.text ?? null;
+
 /** Chief: a cut-off withdraw / no-show recorded by mistake can be undone (portal Dec 2026). */
 export const canUndoOutcome = (g: HistoryGame, role: Role) => role === 'CHIEF' && g.kind !== 'PK' && (g.outcome === 'WITHDRAWN' || g.outcome === 'NO_SHOW');
 

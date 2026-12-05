@@ -33,13 +33,18 @@ export default function RingsScreen() {
   const load = useCallback(async () => {
     try { const r = await api.rings(); setRings(r); setErr(null); } catch (e) { if (!session.handleError(e)) setErr(e instanceof ApiError ? e.message : String(e)); }
   }, []);
+  // The ring picker keeps itself up to date while it is shown (a new game day, games added, seats taken
+  // or freed): every 4 s, and it redraws only when the list changed (portal Dec 2026).
   useEffect(() => {
     let live = true;
-    api.rings().then(
-      (r) => { if (live) { setRings(r); setErr(null); } },
+    let last = '';
+    const tick = () => api.rings().then(
+      (r) => { if (!live) return; const sig = JSON.stringify(r); if (sig !== last) { last = sig; setRings(r); } setErr(null); },
       (e) => { if (live && !session.handleError(e)) setErr(e instanceof ApiError ? e.message : String(e)); },
     );
-    return () => { live = false; };
+    void tick();
+    const t = setInterval(() => void tick(), 4000);
+    return () => { live = false; clearInterval(t); };
   }, []);
 
   if (sess.status === 'booting') {

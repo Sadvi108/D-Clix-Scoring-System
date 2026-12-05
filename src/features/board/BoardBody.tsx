@@ -165,6 +165,13 @@ function Ranking({ body, big }: { body: Extract<BoardBody, { kind: 'ranking' }>;
           </View>
           {r.qualified ? <Txt v="overline" color="okText">Qualified</Txt> : null}
           {r.state ? <Txt v="label" color="alertText">{r.state}</Txt> : null}
+          {r.acc != null && r.pres != null ? (
+            // Accuracy and presentation break a tie: shown small beside the total (portal Dec 2026).
+            <View style={{ alignItems: 'flex-end' }}>
+              <Txt v="caption" color="inkMuted">ACC {r.acc}</Txt>
+              <Txt v="caption" color="inkMuted">PRES {r.pres}</Txt>
+            </View>
+          ) : null}
           {r.total ? <Txt v="scoreMd" color="goldText" style={{ fontSize: 28, minWidth: 90, textAlign: 'right' }}>{r.total}</Txt> : null}
         </View>
       ))}

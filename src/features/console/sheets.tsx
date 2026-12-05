@@ -397,7 +397,7 @@ export type FormsMode = 'pk' | 'game' | 'round';
 const FORMS_TITLE: Record<FormsMode, string> = { pk: 'Forms of this game', game: 'Form of this game', round: 'Forms of this round' };
 
 /** Forms: a PK game (web `formsModal`), one cut-off game, or the whole round (chief) — portal Dec 2026. */
-export function FormsSheet({ v, run, ask, onClose, mode = 'pk', roundId }: SheetCtx & { mode?: FormsMode; roundId?: number | null }) {
+export function FormsSheet({ v, run, ask, onClose, mode = 'pk', roundId }: Omit<SheetCtx, 'v'> & { v: Pick<ConsoleView, 'gameId'>; mode?: FormsMode; roundId?: number | null }) {
   const gameId = v.gameId;
   const { data: o, error } = useLoad(() => (mode === 'round' ? api.roundForms(roundId ?? 0) : api.forms(gameId ?? '')));
   const [sel, setSel] = useState<number[] | null>(null);

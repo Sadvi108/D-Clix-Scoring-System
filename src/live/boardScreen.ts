@@ -20,7 +20,7 @@ export type BoardBody =
   | { kind: 'other'; sides: BoardSide[] }
   | { kind: 'formRes'; title: string; score: string | null; cards: BoardCard[]; nextText: string; time: string | null }
   | { kind: 'message'; title: string; sub: string }
-  | { kind: 'ranking'; title: string; done: string; rows: { rank: string; name: string; team: string; total: string | null; state: string | null; qualified: boolean; latest: boolean; top: boolean }[] };
+  | { kind: 'ranking'; title: string; done: string; rows: { rank: string; name: string; team: string; total: string | null; acc: string | null; pres: string | null; state: string | null; qualified: boolean; latest: boolean; top: boolean }[] };
 
 export interface BoardScreen {
   header: { tournament: string; ring: string; gameNo: string | null; round: string | null; category: string; result: boolean };
@@ -173,7 +173,7 @@ function rankingBody(rk: DisplayRanking): BoardBody {
     done: `${rk.done} of ${rk.total} completed`,
     rows: rk.rows.map((x) => {
       const state = x.status ? OUT_WORD[x.status] ?? 'Result' : null;
-      return { rank: x.rank == null ? '-' : String(x.rank), name: x.name, team: x.team ?? '', total: !state && x.total != null ? x.total : null, state, qualified: !!x.qualified, latest: !!x.latest, top: x.rank != null && x.rank <= 3 && rk.status === 'FINAL' };
+      return { rank: x.rank == null ? '-' : String(x.rank), name: x.name, team: x.team ?? '', total: !state && x.total != null ? x.total : null, acc: !state ? x.acc ?? null : null, pres: !state ? x.pres ?? null : null, state, qualified: !!x.qualified, latest: !!x.latest, top: x.rank != null && x.rank <= 3 && rk.status === 'FINAL' };
     }),
   };
 }

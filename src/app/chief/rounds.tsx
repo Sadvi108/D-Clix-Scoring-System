@@ -19,7 +19,7 @@ export default function Rounds() {
 function List() {
   const router = useRouter();
   const { c } = useTheme();
-  const { data, error } = usePolled(() => api.rounds(), 10000, []);
+  const { data, error } = usePolled(() => api.rounds(), 5000, []);
   const v = data ? roundsView(data) : null;
   const row = (key: string, title: string, sub: string, onPress: () => void, right?: React.ReactNode, pct?: number) => (
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={onPress}
@@ -47,9 +47,17 @@ function List() {
           {grp.games.map((g) => row(g.gameId + (g.ring ?? ''), g.title, g.sub, () => router.push({ pathname: '/chief/game/[id]', params: g.ring ? { id: g.gameId, ring: g.ring } : { id: g.gameId } })))}
         </View>
       ))}
-      {v?.rounds.length ? <Txt v="overline" color="inkMuted" style={{ marginTop: space[2] }}>Cut-off rounds</Txt> : null}
-      {v?.rounds.map((r) => row(String(r.roundId), r.title, r.sub, () => router.push({ pathname: '/results', params: { round: String(r.roundId) } }),
-        r.decided ? <ToneTag label="Qualified" tone="ok" /> : null, r.pct))}
+      {/* Cut-off rounds by state (portal Dec 2026): Confirm now, Ongoing, Upcoming, Completed, with medals. */}
+      {v?.groups.map((grp) => (
+        <View key={grp.state} style={{ gap: space[2] }}>
+          <Txt v="overline" color={grp.state === 'AWAITING' ? 'alertText' : 'inkMuted'} style={{ marginTop: space[2] }}>Cut-off rounds · {grp.title}</Txt>
+          {grp.rounds.map((r) => row(String(r.roundId), r.title, r.medals ? `${r.sub}\n${r.medals}` : r.sub, () => router.push({ pathname: '/results', params: { round: String(r.roundId) } }),
+            <View style={{ gap: 4, alignItems: 'flex-end' }}>
+              <ToneTag label={r.stateTag.label} tone={r.stateTag.tone} />
+              {r.decided ? <ToneTag label="Qualified" tone="ok" /> : null}
+            </View>, r.pct))}
+        </View>
+      ))}
     </>
   );
 }

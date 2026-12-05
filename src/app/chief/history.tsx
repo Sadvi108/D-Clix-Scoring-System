@@ -66,11 +66,12 @@ function List() {
       ) : rows.map((g) => (
         <Pressable key={g.gameId} accessibilityRole="button" accessibilityLabel={`Game ${g.no}, ${g.tag.label}. Open details`}
           onPress={() => router.push({ pathname: '/chief/game/[id]', params: { id: g.gameId, ring: data.ring } })}
-          style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surfaceRaised : c.surface, borderColor: c.hairline }]}>
+          style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surfaceRaised : c.surface, borderColor: c.hairline }, g.color ? { borderLeftWidth: 6, borderLeftColor: g.color } : null]}>
           <Txt v="scoreMd" style={{ width: wide ? 64 : 48, fontSize: wide ? 24 : 20 }}>{g.no}</Txt>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Txt v="label" numberOfLines={1}>{g.title}</Txt>
             <Txt v="caption" color="inkMuted" numberOfLines={1}>{g.sub}{g.winner ? ` · Winner: ${g.winner}` : ''}</Txt>
+            {g.reason ? <Txt v="caption" numberOfLines={2}>{g.reason}</Txt> : null}
           </View>
           <ToneTag label={g.tag.label} tone={g.tag.tone} />
           <Icon name="chevron" size={18} color={c.inkMuted} />

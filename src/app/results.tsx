@@ -5,6 +5,8 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { ChiefShell } from '@/features/chief/ChiefShell';
+import { ActionSheet } from '@/features/console/ActionSheet';
+import { FormsSheet, type Ask } from '@/features/console/sheets';
 import { ToneTag } from '@/features/chief/ToneTag';
 import { api, session, useSession } from '@/live';
 import { resultsView } from '@/live/chiefView';
@@ -27,12 +29,14 @@ function Results() {
   const { round } = useLocalSearchParams<{ round?: string }>();
   const roundId = Number(round);
   const valid = !!round && Number.isFinite(roundId);
-  const { data, error, setData, reload } = usePolled(() => (valid ? api.roundResults(roundId) : Promise.resolve(null)), valid ? 10000 : 0, [roundId, valid]);
+  const { data, error, setData, reload } = usePolled(() => (valid ? api.roundResults(roundId) : Promise.resolve(null)), valid ? 5000 : 0, [roundId, valid]);
   const [busy, setBusy] = useState(false);
   // Set before the confirmation opens, so a double tap cannot send the final action twice.
   const busyRef = useRef(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'alert' } | null>(null);
   const [settle, setSettle] = useState<number | null>(null);
+  const [forms, setForms] = useState(false);
+  const [asking, setAsking] = useState<Ask | null>(null);
   const back = <Button label="‹  Rounds" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chief/rounds'))} />;
   if (!valid) return <>{back}<Txt v="body" color="inkMuted">Choose a round from the Rounds tab.</Txt></>;
   if (!data) return <>{back}<Notice text={error} />{error ? null : <Txt v="body" color="inkMuted">Loading…</Txt>}</>;
@@ -82,6 +86,21 @@ function Results() {
       reload();
     }
   }
+  // Chief: change the forms of the round (portal Dec 2026); the sheet only collects, `ask` confirms, `run` sends.
+  const ask = (a: Ask) => { setForms(false); setTimeout(() => setAsking(a), 0); };
+  const run = async (_label: string, fn: () => Promise<unknown>, done?: string | ((r: unknown) => string)) => {
+    setBusy(true);
+    try {
+      const r = await fn();
+      setMsg({ text: typeof done === 'function' ? done(r) : done ?? 'Done', tone: 'ok' });
+    } catch (e) {
+      session.handleError(e);
+      setMsg({ text: e instanceof ApiError ? e.message : String(e), tone: 'alert' });
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  };
   const me = settle == null ? null : data.rows.find((x) => x.entryId === settle) ?? null;
   const group = me ? data.rows.filter((x) => x.tie && x.rank === me.rank) : [];
   const canRematch = !!data.canRematch && (data.forms ?? []).length > 0 && !group.some((x) => x.rematch);
@@ -99,6 +118,12 @@ function Results() {
         </View>
       </View>
       {msg ? <Notice text={msg.text} tone={msg.tone} /> : null}
+      {v.canForms ? <Button label="Change round forms" variant="secondary" disabled={busy} onPress={() => setForms(true)} style={{ alignSelf: 'flex-start' }} /> : null}
+      {forms ? <FormsSheet v={{ gameId: null }} run={run} ask={ask} onClose={() => setForms(false)} mode="round" roundId={roundId} /> : null}
+      {asking ? (
+        <ActionSheet title={asking.title} text={asking.text} reason={asking.reason} reasonRequired={asking.reasonRequired} okLabel={asking.okLabel} danger={asking.danger}
+          onClose={() => setAsking(null)} onConfirm={(reason) => { const a = asking; setAsking(null); a.go(reason); }} />
+      ) : null}
       <Panel style={{ padding: 0, overflow: 'hidden' }}>
         <ScrollView horizontal contentContainerStyle={{ minWidth: '100%' }}>
           <View style={{ flex: 1, minWidth: 620 }}>
