@@ -19,9 +19,10 @@ export function JudgeTiles({ v, onSeat }: { v: ConsoleView; onSeat: (seat: numbe
   if (!v.seats.length) return null;
   return (
     <Panel>
-      <Txt v="overline" color="inkMuted">Referees · sent {v.sentCount}/{v.seatCount}</Txt>
+      <Txt v="overline" color="inkMuted">Referees · ready {v.readyCount}/{v.seats.length} · sent {v.sentCount}/{v.seatCount} · tap a tile for options</Txt>
       <JudgeStatusGrid
-        judges={v.seats.map((s) => ({ no: s.seat, state: JUDGE_STATE[s.status], detail: s.totals ?? (s.unsent ? `${s.unsent} unsent` : undefined) }))}
+        chipWidth={112}
+        judges={v.seats.map((s) => ({ no: s.seat, state: JUDGE_STATE[s.status], label: s.text.replace(/ \(\d+ unsent\)$/, ''), detail: s.totals ?? (s.unsent ? `${s.unsent} unsent` : undefined) }))}
         onPress={onSeat}
       />
     </Panel>
@@ -47,8 +48,8 @@ function BoardCell({ r, free, big }: { r: BoardRow; free: boolean; big: boolean 
     <View style={[styles.cell, { borderColor: c.hairline, backgroundColor: bg }]}>
       <Txt v="label" style={{ width: 36, fontSize: fs }}>J{r.seat}</Txt>
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
-        <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offAcc && struck]}>{free ? 'TECH' : 'ACC'} {r.accuracy ?? '–'}</Txt>
-        <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offPres && struck]}>PRES {r.presentation ?? '–'}</Txt>
+        <Txt v="caption" style={{ fontSize: big ? 18 : 12 }}>{free ? 'TECH' : 'ACC'} <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offAcc && struck]}>{r.accuracy ?? '–'}</Txt>{r.accWhy ? <Txt v="overline" color="alertText" style={{ fontSize: big ? 13 : 9 }}> {r.accWhy}</Txt> : null}</Txt>
+        <Txt v="caption" style={{ fontSize: big ? 18 : 12 }}>PRES <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offPres && struck]}>{r.presentation ?? '–'}</Txt>{r.presWhy ? <Txt v="overline" color="alertText" style={{ fontSize: big ? 13 : 9 }}> {r.presWhy}</Txt> : null}</Txt>
       </View>
       <Txt v="scoreMd" style={[{ fontSize: big ? 28 : 18 }, r.offTotal && struck]}>{r.total ?? '–'}</Txt>
       {r.excluded ? <Txt v="overline" color="alertText" style={{ fontSize: 10 }}>{r.excluded}</Txt> : null}
@@ -67,7 +68,12 @@ function BoardColumnView({ col, free, big }: { col: BoardColumn; free: boolean; 
       </View>
       {col.rows.map((r) => <BoardCell key={r.seat} r={r} free={free} big={big} />)}
       <View style={styles.avg}>
-        <Txt v="caption" color="inkMuted" style={{ fontSize: big ? 18 : 12 }}>Average</Txt>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt v="caption" color="inkMuted" style={{ fontSize: big ? 18 : 12 }}>Average</Txt>
+          {col.accAverage != null && col.presAverage != null ? (
+            <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: big ? 16 : 11 }}>{free ? 'TECH' : 'ACC'} {col.accAverage} · PRES {col.presAverage}</Txt>
+          ) : null}
+        </View>
         <Txt v="scoreMd" style={{ fontSize: big ? 32 : 20 }}>{col.average ?? '—'}</Txt>
       </View>
     </View>
@@ -91,6 +97,7 @@ export function JudgeBoard({ v }: { v: ConsoleView }) {
         <Button label="Full screen" variant="secondary" onPress={() => setFull(true)} />
       </View>
       {cols(false)}
+      {v.dropped ? <Txt v="caption" color="inkMuted">Struck-through scores are dropped (highest and lowest) and not counted. The average uses the scores that count.</Txt> : null}
       {full ? (
         <Modal visible animationType="none" onRequestClose={() => setFull(false)} supportedOrientations={['portrait', 'landscape']}>
           <View style={{ flex: 1, backgroundColor: c.ground, padding: space[4], gap: space[3] }}>
@@ -215,8 +222,9 @@ export function Provisional({ v }: { v: ConsoleView }) {
 }
 
 /** Release, declare, walkover, no-show, forms and more actions. */
-export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, onRematch }: {
+export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, onRematch, onGameForms, onRoundForms }: {
   v: ConsoleView; run: RunFn; ask: AskFn; busy: boolean; onWalkover: () => void; onMore: () => void; onForms: () => void; onRematch: () => void;
+  onGameForms: () => void; onRoundForms: () => void;
 }) {
   const act = v.actions;
   const gameId = v.gameId;
@@ -256,7 +264,7 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, o
     okLabel: 'Release',
     go: (reason) => void run('Release', () => api.release(gameId, reason), (r) => ((r as ActionResult | undefined)?.outcome === 'TIE_OPEN' ? 'Tie: the chief referee decides' : 'Released')),
   });
-  const other = act.walkover || act.noshow || act.withdraw || act.release || act.more || act.forms;
+  const other = act.walkover || act.noshow || act.withdraw || act.release || act.more || act.forms || act.hold || act.gameForms || act.roundForms;
   if (!act.declare && !other) return null;
   return (
     <Panel>
@@ -285,6 +293,9 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, o
         {act.noshow ? <Button label={act.noshow.label} variant="secondary" disabled={busy} onPress={noShow} /> : null}
         {act.withdraw ? <Button label={act.withdraw.label} variant="secondary" disabled={busy} onPress={withdraw} /> : null}
         {act.forms ? <Button label={act.forms.label} variant="secondary" disabled={busy} onPress={onForms} /> : null}
+        {act.gameForms ? <Button label={act.gameForms.label} variant="secondary" disabled={busy} onPress={onGameForms} /> : null}
+        {act.roundForms ? <Button label={act.roundForms.label} variant="secondary" disabled={busy} onPress={onRoundForms} /> : null}
+        {act.hold ? <Button label={act.hold.label} icon="pause" variant="secondary" disabled={busy} onPress={() => askHold(ask, run, gameId)} /> : null}
         {act.more ? <Button label={act.more.label} variant="secondary" icon="sliders" disabled={busy} onPress={onMore} /> : null}
       </View>
     </Panel>
@@ -346,3 +357,13 @@ const styles = StyleSheet.create({
   ncol: { width: 130 },
   jcol: { width: 56, textAlign: 'center', alignItems: 'center' },
 });
+
+/** Put a game on hold (portal Dec 2026): the ring goes on with the next game. */
+export function askHold(ask: AskFn, run: RunFn, gameId: string, label?: string) {
+  ask({
+    title: label ? `Put game ${label} on hold?` : 'Put this game on hold?',
+    text: 'The ring goes on with the next game. Use it when the athlete is injured or busy in another bout. The game waits in the Held list.',
+    reason: 'Reason', reasonRequired: true, okLabel: 'Hold game',
+    go: (reason) => void run('Hold', () => api.hold(gameId, reason), 'Game on hold'),
+  });
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { historyDetail, historyList, overview, results, roundsList } from './__fixtures__/chief';
 import type { HistoryGame } from '../api/types';
-import { auditLines, historyRow, outcomeTag, overviewCards, resultsView, roundsView, winnerName } from './chiefView';
+import { auditLines, canUndoOutcome, historyRow, outcomeTag, overviewCards, resultsView, roundsView, winnerName } from './chiefView';
 
 test('ring cards: state, game line, progress, people', () => {
   const [a, d, e] = overviewCards(overview, 'D');
@@ -92,4 +92,25 @@ test('results: rematch line, settle tie (chief, tied, no rematch pending), fligh
   assert.equal(v.cut, '4 qualify: the best of each flight');
   assert.equal(resultsView(rr, 'OPERATOR').rows[0].canSettle, false);
   assert.equal(resultsView(results, 'CHIEF').cut, 'Top 2 qualify (cut line)');
+});
+
+test('portal Dec 2026: rounds grouped by state with medals; medal tags; history category, reason and undo', () => {
+  const base = roundsList.rounds[0];
+  const v = roundsView({ date: 'd', rounds: [
+    { ...base, roundId: 1, state: 'COMPLETED', medals: [{ medal: 'Gold', name: 'ALI' }, { medal: 'Silver', name: 'BOB' }] },
+    { ...base, roundId: 2, state: 'AWAITING' },
+    { ...base, roundId: 3 },
+  ] });
+  assert.deepEqual(v.groups.map((g) => [g.title, g.rounds.map((r) => r.roundId)]), [['Confirm now', [2]], ['Ongoing', [3]], ['Completed', [1]]]);
+  assert.equal(v.groups[2].rounds[0].medals, 'Gold: ALI  ·  Silver: BOB');
+  const rr = resultsView({ ...results, qualifyCount: null, isLast: true, rows: results.rows.map((r, i) => ({ ...r, medal: i === 0 ? 'Gold' : null })) }, 'CHIEF');
+  assert.deepEqual([rr.cut, rr.rows[0].tag?.label, rr.canForms], ['', 'Gold', true]);
+  const g = { ...historyList.games[1], cat: { name: 'X', ageGroup: 'Cadet', gender: 'Male' }, reason: 'Injured' };
+  const h = historyRow(g);
+  assert.ok(h.sub.startsWith('X · Cadet · Male · '));
+  assert.equal(h.reason, 'Reason: Injured');
+  assert.ok(h.color?.startsWith('hsl('));
+  assert.equal(canUndoOutcome({ ...g, kind: 'CUTOFF', outcome: 'NO_SHOW' }, 'CHIEF'), true);
+  assert.equal(canUndoOutcome({ ...g, kind: 'CUTOFF', outcome: 'NO_SHOW' }, 'OPERATOR'), false);
+  assert.equal(canUndoOutcome({ ...g, kind: 'PK', outcome: 'WITHDRAWN' }, 'CHIEF'), false);
 });

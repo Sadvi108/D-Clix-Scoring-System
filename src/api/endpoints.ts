@@ -1,9 +1,9 @@
 // One function per API endpoint.
 import type { Request } from './client';
 import type {
-  ActionResult, DeviceInfo, DisplayFeed, DisplayLink, DisplayMode, GameForms, GameOptions, HistoryDetail, HistoryList, Languages,
+  ActionResult, DayReport, DeviceInfo, DisplayFeed, DisplayLink, DisplayMode, GameForms, GameOptions, HistoryDetail, HistoryList, Languages,
   LoginData, Meta, Profile, QualifyResult, Receipt, Review, RingState, Rings, RingsOverview, RoundResults, RoundsList, ScoreEntry,
-  SendScoresBody, Sheet, Texts,
+  SendScoresBody, Sheet, ShortLink, Texts,
 } from './types';
 
 const id = (gameId: string) => encodeURIComponent(gameId);
@@ -62,12 +62,21 @@ export function makeEndpoints(req: Request) {
       req<ActionResult>('POST', `/games/${id(gameId)}/reinstate`, { entryId, reason, confirmed: true }),
     enterForSeat: (gameId: string, formNo: number, seat: number, reason: string) =>
       req<ActionResult>('POST', `/games/${id(gameId)}/enter-for-seat`, { formNo, seat, reason, useMax: true }),
+    /** Type the two totals a seat's referee gave, one pair per athlete (portal Dec 2026). */
+    enterTyped: (gameId: string, formNo: number, seat: number, scores: { corner: string; accuracy: number; presentation: number }[], reason: string) =>
+      req<ActionResult>('POST', `/games/${id(gameId)}/enter-for-seat`, { formNo, seat, scores, reason }),
+    hold: (gameId: string, reason: string) => req<ActionResult>('POST', `/games/${id(gameId)}/hold`, { reason }),
+    unhold: (gameId: string) => req<ActionResult>('POST', `/games/${id(gameId)}/unhold`, {}),
+    /** Chief: a withdraw / no-show was a mistake; `plays: AFTER_CURRENT` when a game is being scored. */
+    undoOutcome: (gameId: string, reason: string, ring?: string) =>
+      req<ActionResult & { plays?: string }>('POST', `/games/${id(gameId)}/undo`, { reason, ring, confirmed: true }),
     noShow: (gameId: string, reason: string) => req<ActionResult>('POST', `/games/${id(gameId)}/no-show`, { reason }),
     withdraw: (gameId: string, reason: string) => req<ActionResult>('POST', `/games/${id(gameId)}/withdraw`, { reason }),
     forms: (gameId: string) => req<GameForms>('GET', `/games/${id(gameId)}/forms`),
     setForms: (gameId: string, forms: number[], reason: string) => req<ActionResult>('PUT', `/games/${id(gameId)}/forms`, { forms, reason }),
     setDisplay: (mode: DisplayMode) => req<unknown>('PUT', '/ring/display', { mode }),
     displayLink: () => req<DisplayLink>('POST', '/ring/display-link', {}),
+    shortLink: (key: string, lang: string, mode: string) => req<ShortLink>('POST', '/ring/short-link', { key, lang, mode }),
 
     overview: () => req<RingsOverview>('GET', '/rings/overview'),
     history: (o: { ring?: string; q?: string; limit?: number }) =>
@@ -76,6 +85,9 @@ export function makeEndpoints(req: Request) {
       req<HistoryDetail>('GET', `/history/${id(gameId)}${ring ? `?ring=${encodeURIComponent(ring)}` : ''}`),
     rounds: () => req<RoundsList>('GET', '/rounds'),
     roundResults: (roundId: number) => req<RoundResults>('GET', `/rounds/${roundId}/results`),
+    roundForms: (roundId: number) => req<GameForms>('GET', `/rounds/${roundId}/forms`),
+    setRoundForms: (roundId: number, forms: number[], reason: string) => req<ActionResult>('PUT', `/rounds/${roundId}/forms`, { forms, reason }),
+    dayReport: () => req<DayReport>('GET', '/day/report'),
     /** Chief: settle a tie in the round's ranking — place one athlete first, or order a rematch on a form. */
     roundTie: (roundId: number, body: { choice: 'WINNER'; entryId: number; reason?: string } | { choice: 'REMATCH'; entryId: number; formNo: number; reason?: string }) =>
       req<QualifyResult>('POST', `/rounds/${roundId}/tie`, { ...body, confirmed: true }),

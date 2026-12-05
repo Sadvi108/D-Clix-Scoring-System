@@ -15,7 +15,7 @@ test('modes', () => {
 
 test('buttons follow the stage like the web app', () => {
   const onMat = buildConsoleView(input({ state: opState(cutoffOpCurrent, { stage: 'ON_MAT', scoringOpen: false, waiting: 'OPERATOR_START', clock: { state: 'READY', running: false, remainingMs: 90000, elapsedMs: 0 } }) }));
-  assert.deepEqual(shown(onMat), ['more', 'noshow', 'start', 'withdraw']);
+  assert.deepEqual(shown(onMat), ['hold', 'more', 'noshow', 'start', 'withdraw']);
   assert.equal(onMat.actions.start?.label, 'Start form 1');
   assert.deepEqual(shown(buildConsoleView(input())), ['more', 'pause', 'stop']);
   const paused = buildConsoleView(input({ state: opState(cutoffOpCurrent, { clock: { state: 'PAUSED', running: false, remainingMs: 70000, elapsedMs: 20000 } }) }));

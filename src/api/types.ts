@@ -98,6 +98,8 @@ export interface Current {
   /** Operator and chief only. */
   submissions?: { sent: number; total: number };
   bout?: { roundName?: string };
+  /** This cut-off game performs other forms than its round (portal Dec 2026). */
+  formChanged?: boolean;
 }
 
 export interface SeatState {
@@ -105,6 +107,8 @@ export interface SeatState {
   online: boolean;
   status?: 'EMPTY' | 'WAITING' | 'DRAFT' | 'SENT' | 'OFFLINE';
   unsent?: number;
+  /** Seconds since the device was last heard (offline seats). */
+  ageSec?: number | null;
   device?: string | null;
   draft?: FigureLine[];
   scores?: FigureLine[];
@@ -120,7 +124,16 @@ export interface QueueGame {
   outcome?: string;
   winner?: Corner | null;
   athletes?: Athlete[];
+  /** Category of the game (portal Dec 2026): same name + age group + gender = same colour. */
+  cat?: GameCat | null;
+  /** Scheduled games cannot be held. */
+  scheduled?: boolean;
 }
+export interface GameCat { name?: string | null; ageGroup?: string | null; gender?: string | null; round?: string | null }
+/** A game on hold in this ring; `pending` = unheld while a game is scored, plays right after it. */
+export interface HeldGame { gameId: string; gameNo: number | string; label: string; cat?: GameCat | null; reason?: string | null; pending?: boolean }
+/** Chief: rounds waiting for the chief to confirm who goes through. */
+export interface PendingConfirm { count: number; rounds: { id?: number; name: string }[] }
 
 export interface RingState {
   changed: boolean;
@@ -129,9 +142,9 @@ export interface RingState {
   tournament?: { id: number; name: string };
   ring: string | null;
   date?: string;
-  round?: { name: string } | null;
+  round?: { id?: number; name: string } | null;
   category?: { name: string; ageGroup?: string; gender?: string } | null;
-  settings?: { swapCorners?: boolean };
+  settings?: { swapCorners?: boolean; formOverride?: boolean };
   display?: { mode: DisplayMode };
   role?: Role;
   seat?: number | null;
@@ -140,6 +153,8 @@ export interface RingState {
   queue?: QueueGame[];
   previous?: QueueGame[];
   next?: QueueGame[];
+  held?: HeldGame[];
+  pending?: PendingConfirm | null;
 }
 
 export interface SheetKey { code: string; label: string; value: number; target?: 'ACCURACY' | 'PRESENTATION' | 'TOTAL' }
@@ -178,6 +193,9 @@ export interface ReviewJudge {
   accCounted?: boolean;
   presCounted?: boolean;
   excluded: 'HIGH' | 'LOW' | null;
+  /** Which way a dropped accuracy / presentation figure went (the total still counts). */
+  accExcluded?: 'HIGH' | 'LOW' | null;
+  presExcluded?: 'HIGH' | 'LOW' | null;
   revision: number;
   offline: boolean;
   receivedAt: string;
@@ -203,6 +221,8 @@ export interface ReviewAthlete {
   attempt: number;
   penalties: unknown[];
   provisional: string | null;
+  accAverage?: string | number | null;
+  presAverage?: string | number | null;
   judges: ReviewJudge[];
 }
 export interface ReviewForm { formNo: number; name: string; free?: boolean; athletes: ReviewAthlete[] }
@@ -250,12 +270,20 @@ export interface GameOptions {
   rules: Record<string, RestartRule>;
 }
 export interface GameForms {
-  gameId: string;
-  forms: { formNo: number; name: string }[];
-  available: { formId: number; code: string; name: string }[];
-  locked: boolean;
-  changedOnTheDay: unknown;
+  gameId?: string;
+  /** `formId` and `locked` per form since Dec 2026. */
+  forms: { formNo: number; name: string; formId?: number; locked?: boolean }[];
+  available: { formId: number; code?: string; name: string }[];
+  locked?: boolean;
+  /** Dec 2026: the forms may still be changed; `canAddRemove` (round forms) forms may be added or removed. */
+  editable?: boolean;
+  canAddRemove?: boolean;
+  changedOnTheDay?: unknown;
 }
+export interface ShortLink { code: string; url: string }
+export interface DayRing { ring: string; toPlay: number; held: number; inProgress: number; ties: number; seats: number; cancelled?: number }
+export interface DayMedal { category?: string | null; eventType?: string | null; ageGroup?: string | null; gender?: string | null; Gold?: { name: string; team?: string | null }[]; Silver?: { name: string; team?: string | null }[]; Bronze?: { name: string; team?: string | null }[] }
+export interface DayReport { date?: string; rings: DayRing[]; rounds: { awaiting?: string[]; ties?: string[]; ongoing?: string[]; noMedal?: string[] }; medals: DayMedal[] }
 export interface ActionResult { outcome?: string; stage?: Stage; gameId?: string; version?: number; winner?: Corner; message?: string; penaltyId?: number }
 export interface DisplayLink { ring: string; displayKey?: string; key?: string }
 
@@ -302,6 +330,9 @@ export interface HistoryGame {
   stopped?: boolean;
   finishedAt?: string | null;
   athletes?: HistoryAthlete[];
+  cat?: GameCat | null;
+  /** Reason given for a withdraw, no-show or stop. */
+  reason?: string | null;
 }
 export interface HistoryList { ring: string; date: string; rings: string[]; total: number; games: HistoryGame[] }
 export interface AuditItem { action: string; reason: string | null; at: string; winner?: string | null; seat?: number | null; by?: string | null }
@@ -321,6 +352,9 @@ export interface CutoffRound {
   scored: number;
   decided: boolean;
   byFlight?: boolean;
+  /** Dec 2026: AWAITING (chief to confirm), ONGOING, UPCOMING, COMPLETED. */
+  state?: 'AWAITING' | 'ONGOING' | 'UPCOMING' | 'COMPLETED' | (string & {});
+  medals?: { medal: string; name: string }[];
 }
 export interface PkGameRow { gameId: string; gameNo: number | string; ring?: string; roundName?: string | null; label: string; winner?: string | null; loser?: string | null }
 export interface PkCategory { category: string; ageGroup?: string | null; gender?: string | null; eventType?: string | null; games: PkGameRow[] }
@@ -343,6 +377,7 @@ export interface ResultRow {
   flightNo?: number | null;
   /** Rematch ordered to settle a tie: still to perform, or its score. */
   rematch?: { pending: boolean; total: string | null; allJudgeTotal: string | null } | null;
+  medal?: 'Gold' | 'Silver' | 'Bronze' | (string & {}) | null;
 }
 export interface RoundResults {
   roundId: number;
@@ -363,6 +398,8 @@ export interface RoundResults {
   /** The chief may order a rematch to settle a tie, on one of these forms. */
   canRematch?: boolean;
   forms?: { formNo: number; name?: string | null }[];
+  /** Last round of the category: no cut line. */
+  isLast?: boolean;
 }
 export interface QualifyResult { outcome: string; qualified: number; results: RoundResults | null }
 
@@ -398,7 +435,7 @@ export interface DisplayFormScores { formNo: number; name?: string | null; free?
 /** A form just released (AUTO mode shows its result for a while); `agoMs` = how long ago. */
 export interface DisplayReleased extends DisplayFormScores { agoMs?: number | null }
 export interface DisplayOutcome { gameNo: number | string; outcome: string; winner?: Corner | null; category?: string | DisplayCategory | null; athletes?: { corner?: Corner; name: string }[]; agoMs?: number | null }
-export interface DisplayRankRow { rank: number | null; name: string; team?: string | null; total?: string | null; qualified?: boolean; status?: string | null; latest?: boolean; gap?: boolean }
+export interface DisplayRankRow { rank: number | null; name: string; team?: string | null; total?: string | null; acc?: string | null; pres?: string | null; qualified?: boolean; status?: string | null; latest?: boolean; gap?: boolean }
 export interface DisplayRanking { gameNo?: number | string; status: 'PROGRESS' | 'FINAL' | 'TIE' | (string & {}); roundName?: string | null; category?: string | DisplayCategory | null; done: number; total: number; rows: DisplayRankRow[]; agoMs?: number | null }
 export interface DisplayResultAthlete { corner: Corner; name: string; team?: string | null; total?: string | null; final?: string | null; accuracy?: string | null; presentation?: string | null; rank?: number | null }
 export interface DisplayResult {

@@ -1,6 +1,7 @@
 // What the chief screens show, from /rings/overview, /history, /rounds and /rounds/{id}/results.
 // Same rules as the web app (live.php allRingsHtml, historyHtml, resultsHtml). Pure, tested without React.
 import type { AuditItem, GameOutcome, HistoryGame, RingsOverview, Role, RoundResults, RoundsList } from '../api/types';
+import { catOf } from './queueView';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle';
 export interface Tag { label: string; tone: Tone }
@@ -71,18 +72,24 @@ export function winnerName(g: HistoryGame): string | null {
   return won?.name ?? (g.winner === 'BLUE' ? 'Blue' : g.winner === 'RED' ? 'Red' : g.winner);
 }
 
-export interface HistoryRow { gameId: string; ring?: string; no: string; title: string; sub: string; winner: string | null; tag: Tag }
+export interface HistoryRow { gameId: string; ring?: string; no: string; title: string; sub: string; winner: string | null; tag: Tag; color: string | null; reason: string | null }
 export function historyRow(g: HistoryGame): HistoryRow {
+  const cat = catOf(g.cat);
   return {
     gameId: g.gameId,
     ring: g.ring,
     no: String(g.gameNo),
     title: g.label,
-    sub: join([kindName(g.kind), g.roundName, g.stopped ? 'stopped' : null]),
+    sub: join([cat?.text, kindName(g.kind), g.roundName, g.stopped ? 'stopped' : null]),
     winner: winnerName(g),
     tag: outcomeTag(g.outcome),
+    color: cat?.color ?? null,
+    reason: g.reason ? `Reason: ${g.reason}` : null,
   };
 }
+
+/** Chief: a cut-off withdraw / no-show recorded by mistake can be undone (portal Dec 2026). */
+export const canUndoOutcome = (g: HistoryGame, role: Role) => role === 'CHIEF' && g.kind !== 'PK' && (g.outcome === 'WITHDRAWN' || g.outcome === 'NO_SHOW');
 
 export interface AuditLine { at: string; text: string }
 export function auditLines(items: AuditItem[]): AuditLine[] {
@@ -93,8 +100,18 @@ export function auditLines(items: AuditItem[]): AuditLine[] {
 }
 
 export interface PkGroup { title: string; games: { gameId: string; ring?: string; title: string; sub: string }[] }
-export interface RoundLine { roundId: number; title: string; sub: string; pct: number; decided: boolean }
-export interface RoundsView { pk: PkGroup[]; rounds: RoundLine[]; empty: boolean }
+export type RoundState = 'AWAITING' | 'ONGOING' | 'UPCOMING' | 'COMPLETED';
+export interface RoundLine { roundId: number; title: string; sub: string; pct: number; decided: boolean; state: RoundState; stateTag: Tag; medals: string | null }
+export interface RoundGroup { state: RoundState; title: string; rounds: RoundLine[] }
+export interface RoundsView { pk: PkGroup[]; rounds: RoundLine[]; groups: RoundGroup[]; empty: boolean }
+const ROUND_STATE: Record<RoundState, Tag> = {
+  AWAITING: { label: 'Confirm now', tone: 'bad' },
+  ONGOING: { label: 'Ongoing', tone: 'warn' },
+  UPCOMING: { label: 'Upcoming', tone: 'idle' },
+  COMPLETED: { label: 'Completed', tone: 'ok' },
+};
+const ORDER: RoundState[] = ['AWAITING', 'ONGOING', 'UPCOMING', 'COMPLETED'];
+const medalName = (m: string) => ({ Gold: 'Gold', Silver: 'Silver', Bronze: 'Bronze' } as Record<string, string>)[m] ?? m;
 
 export function roundsView(d: RoundsList): RoundsView {
   const pk = (d.pk ?? []).map((c) => ({
@@ -106,14 +123,21 @@ export function roundsView(d: RoundsList): RoundsView {
       sub: g.winner ? `Winner: ${g.winner}${g.loser ? ` · ${g.loser}` : ''}` : g.label,
     })),
   }));
-  const rounds = d.rounds.map((r) => ({
+  const rounds = d.rounds.map((r): RoundLine => {
+    const state = (ORDER.includes(r.state as RoundState) ? r.state : 'ONGOING') as RoundState;
+    return {
     roundId: r.roundId,
+    state,
+    stateTag: ROUND_STATE[state],
+    medals: r.medals?.length ? r.medals.map((m) => `${medalName(m.medal)}: ${m.name}`).join('  ·  ') : null,
     title: `${r.category} · Round ${r.code}`,
     sub: join([r.eventType, r.ageGroup, r.gender, `${r.scored}/${r.athletes} scored`, r.qualifyCount ? (r.byFlight ? `${r.qualifyCount} qualify: the best of each flight` : `top ${r.qualifyCount} qualify`) : null]),
     pct: r.athletes ? Math.round((100 * r.scored) / r.athletes) : 0,
     decided: r.decided,
-  }));
-  return { pk, rounds, empty: !pk.length && !rounds.length };
+    };
+  });
+  const groups = ORDER.map((st) => ({ state: st, title: ROUND_STATE[st].label, rounds: rounds.filter((r) => r.state === st) })).filter((g) => g.rounds.length);
+  return { pk, rounds, groups, empty: !pk.length && !rounds.length };
 }
 
 const ROW_STATUS: Record<string, string> = { DISQUALIFIED: 'DQ', WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show' };
@@ -126,6 +150,8 @@ export interface ResultsView {
   rows: ResultLine[];
   showConfirm: boolean;
   canConfirm: boolean;
+  /** Chief: change the forms of the round while it is not confirmed. */
+  canForms: boolean;
   footer: { tone: Tone; text: string } | null;
 }
 
@@ -134,6 +160,7 @@ const dash = (s: string | null | undefined) => (s == null ? '—' : s);
 export function resultsView(rr: RoundResults, role: Role): ResultsView {
   const rows = rr.rows.map((r): ResultLine => {
     const tag: Tag | null = r.status !== 'OK' ? { label: ROW_STATUS[r.status] ?? r.status, tone: 'bad' }
+      : r.medal ? { label: medalName(r.medal), tone: 'ok' }
       : r.qualified === true ? { label: 'Qualified', tone: 'ok' }
         : r.qualified === false ? { label: 'Out', tone: 'idle' }
           : !r.scored ? { label: 'Not scored', tone: 'warn' } : null;
@@ -154,11 +181,12 @@ export function resultsView(rr: RoundResults, role: Role): ResultsView {
   return {
     title: `${rr.category ?? 'Round'} · Round ${rr.code}`,
     sub: join([rr.eventType, rr.ageGroup, rr.gender]),
-    cut: rr.qualifyCount ? (rr.byFlight ? `${rr.qualifyCount} qualify: the best of each flight` : `Top ${rr.qualifyCount} qualify (cut line)`) : 'No cut line (final)',
+    cut: rr.qualifyCount ? (rr.byFlight ? `${rr.qualifyCount} qualify: the best of each flight` : `Top ${rr.qualifyCount} qualify (cut line)`) : rr.isLast ? '' : 'No cut line (final)',
     partLabel: rr.free ? 'Tech' : 'Acc',
     rows,
     showConfirm: role === 'CHIEF' && !rr.confirmed && !!rr.qualifyCount,
     canConfirm: rr.canConfirm,
+    canForms: role === 'CHIEF' && !rr.confirmed,
     footer,
   };
 }

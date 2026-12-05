@@ -30,7 +30,25 @@ export default function ConsolePreview() {
   if (!__DEV__) return <Redirect href="/" />;
 
   const base = game === 'pk' ? pkOpCurrent : game === 'none' ? null : cutoffOpCurrent;
-  const state = opState(base, base ? STAGE_PATCH[stage] : {});
+  const W = { name: 'RECOGNIZED INDIVIDUAL WANITA', ageGroup: 'Cadet', gender: 'Female' };
+  const L = { name: 'RECOGNIZED INDIVIDUAL LELAKI', ageGroup: 'Cadet', gender: 'Male' };
+  // Sample portal Dec 2026 data: categories, held games, rounds waiting for the chief, offline seat age.
+  const raw = opState(base, base ? STAGE_PATCH[stage] : {});
+  const state = {
+    ...raw,
+    settings: { formOverride: true }, round: { id: 77, name: 'FINAL' },
+    seats: raw.seats?.map((s) => (s.status === 'OFFLINE' ? { ...s, ageSec: 45 } : s)),
+    next: [
+      { gameId: 'g-2', gameNo: 2, label: 'SAMPLE NEXT', kind: 'CUTOFF' as const, cat: W, roundName: 'FINAL' },
+      { gameId: 'g-3', gameNo: 3, label: 'SAMPLE OTHER CATEGORY', kind: 'CUTOFF' as const, cat: L, roundName: 'FINAL' },
+    ],
+    held: [
+      { gameId: 'g-8', gameNo: 8, label: 'SAMPLE HELD', cat: { ...W, round: 'FINAL' }, reason: 'Injured, back in 10 min' },
+      { gameId: 'g-9', gameNo: 9, label: 'SAMPLE HELD TWO', cat: W, reason: 'In a Kyorugi bout' },
+      { gameId: 'g-7', gameNo: 7, label: 'SAMPLE UNHELD', cat: W, pending: true },
+    ],
+    pending: { count: 1, rounds: [{ name: 'Cadet Male · Round 2' }] },
+  };
   const baseReview: Review | null = game === 'pk' ? pkReview : game === 'tie' ? tieReview : game === 'cutoff' ? cutoffReview : null;
   // Sample deduction taps on the first referee of each athlete (the fixtures have none).
   const review: Review | null = baseReview && {

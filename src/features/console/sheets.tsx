@@ -1,13 +1,15 @@
 // Pick-and-confirm sheets of the console. A sheet only collects a choice; the final action always
 // goes through `ask`, which the console turns into an ActionSheet and `run(...)`.
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import type { ActionResult, DisplayLink, GameForms, OptionsPerformance } from '@/api/types';
 import type { ConsoleView, SeatTile } from '@/live/consoleView';
 import { api, baseUrl, texts } from '@/live';
-import { space } from '@/theme/tokens';
+import { useTheme } from '@/theme/ThemeContext';
+import { radius, space } from '@/theme/tokens';
+import { QrCode } from '@/ui/QrCode';
 import { ChipRow } from '@/ui/console';
 import { Button, Txt } from '@/ui/primitives';
 import { CenterSheet, ChoiceRow } from '@/ui/sheet';
@@ -27,8 +29,6 @@ export interface Ask {
 export type AskFn = (a: Ask) => void;
 export interface SheetCtx { v: ConsoleView; run: RunFn; ask: AskFn; onClose: () => void }
 
-const STATUS_TEXT: Record<SeatTile['status'], string> = { EMPTY: 'No device', WAITING: 'Waiting', DRAFT: 'Scoring', SENT: 'Sent', OFFLINE: 'Offline' };
-
 export function Row({ children }: { children: ReactNode }) {
   return <View style={styles.row}>{children}</View>;
 }
@@ -36,23 +36,27 @@ export function Row({ children }: { children: ReactNode }) {
 export function SeatSheet({ v, run, ask, onClose, seat }: SheetCtx & { seat: SeatTile }) {
   const gameId = v.gameId;
   const canEnter = !!gameId && v.stage === 'SCORING_OPEN' && seat.status !== 'SENT';
+  const [typing, setTyping] = useState(false);
+  if (typing && gameId) return <TypedScores v={v} run={run} seat={seat.seat} gameId={gameId} onClose={onClose} />;
   return (
-    <CenterSheet title={`Referee J${seat.seat}`} subtitle={`${STATUS_TEXT[seat.status]}${seat.device ? ` · ${seat.device}` : ''}`} onClose={onClose}>
-      {seat.unsent ? <Txt v="caption" color="inkMuted">{seat.unsent} unsent on the device</Txt> : null}
+    <CenterSheet title={`Referee J${seat.seat}`} subtitle={`${seat.text}${seat.device ? ` · ${seat.device}` : ''}`} onClose={onClose}>
       {canEnter ? (
-        <Button
-          label={`Enter maximum for J${seat.seat}`}
-          variant="secondary"
-          block
-          onPress={() => gameId && ask({
-            title: `Enter maximum for J${seat.seat}?`,
-            text: `The maximum score is sent for referee J${seat.seat} on form ${v.formNo}.`,
-            reason: 'Reason (device failure…)',
-            reasonRequired: true,
-            okLabel: 'Enter maximum',
-            go: (reason) => void run('Enter maximum', () => api.enterForSeat(gameId, v.formNo, seat.seat, reason), `Maximum entered for J${seat.seat}`),
-          })}
-        />
+        <>
+          <Button label="Enter scores for this seat" variant="secondary" block onPress={() => setTyping(true)} />
+          <Button
+            label="Enter scores for this seat (maximum)"
+            variant="secondary"
+            block
+            onPress={() => gameId && ask({
+              title: `Enter scores for seat ${seat.seat}?`,
+              text: 'Takes the maximum of every component. The athlete can end up with a medal on these scores. Use only when no real score is known.',
+              reason: 'Reason (device failure…)',
+              reasonRequired: true,
+              okLabel: 'Enter',
+              go: (reason) => void run('Enter maximum', () => api.enterForSeat(gameId, v.formNo, seat.seat, reason), 'Scores entered'),
+            })}
+          />
+        </>
       ) : null}
       {seat.status !== 'EMPTY' ? (
         <Button
@@ -70,6 +74,47 @@ export function SeatSheet({ v, run, ask, onClose, seat }: SheetCtx & { seat: Sea
         />
       ) : null}
       {!canEnter && seat.status === 'EMPTY' ? <Txt v="body" color="inkMuted">No actions for this seat.</Txt> : null}
+    </CenterSheet>
+  );
+}
+
+/** Type the accuracy and presentation a seat's referee gave, one pair per athlete, with a reason (portal Dec 2026). */
+function TypedScores({ v, run, seat, gameId, onClose }: { v: ConsoleView; run: RunFn; seat: number; gameId: string; onClose: () => void }) {
+  const { c } = useTheme();
+  const ath = v.athletes.filter((a) => a.corner);
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const input = (k: string, ph: string) => (
+    <TextInput key={k} value={vals[k] ?? ''} onChangeText={(t) => setVals({ ...vals, [k]: t.replace(',', '.') })} placeholder={ph} placeholderTextColor={c.inkMuted}
+      keyboardType="decimal-pad" accessibilityLabel={ph} style={[styles.input, { flex: 1, borderColor: c.controlBorder, color: c.ink }]} />
+  );
+  const send = () => {
+    const scores: { corner: string; accuracy: number; presentation: number }[] = [];
+    let bad = false;
+    ath.forEach((a, i) => {
+      const x = vals[`a${i}`] ?? '', y = vals[`p${i}`] ?? '';
+      if (x === '' && y === '') return;
+      if (x === '' || y === '' || isNaN(parseFloat(x)) || isNaN(parseFloat(y))) { bad = true; return; }
+      scores.push({ corner: a.corner, accuracy: parseFloat(x), presentation: parseFloat(y) });
+    });
+    if (bad || !scores.length) { setMsg('Enter both scores for each athlete.'); return; }
+    if (!reason.trim()) { setMsg('Enter a reason.'); return; }
+    onClose();
+    void run('Enter scores', () => api.enterTyped(gameId, v.formNo, seat, scores, reason.trim()), 'Scores entered');
+  };
+  return (
+    <CenterSheet title={`Enter scores for seat ${seat}?`} subtitle="Type the accuracy and presentation score this referee gave. Use only when the referee cannot send." onClose={onClose}>
+      {ath.map((a, i) => (
+        <View key={a.corner + i} style={{ gap: 4 }}>
+          <Txt v="label">{ath.length > 1 ? `${a.corner === 'BLUE' ? 'Blue' : 'Red'} · ` : ''}{a.name}</Txt>
+          <Row>{input(`a${i}`, v.free ? 'TECH' : 'ACC')}{input(`p${i}`, 'PRES')}</Row>
+        </View>
+      ))}
+      <TextInput value={reason} onChangeText={setReason} placeholder="Reason *" placeholderTextColor={c.inkMuted} accessibilityLabel="Reason"
+        style={[styles.input, { borderColor: c.controlBorder, color: c.ink }]} />
+      {msg ? <Txt v="body" color="alertText">{msg}</Txt> : null}
+      <Button label="Enter" block onPress={send} />
     </CenterSheet>
   );
 }
@@ -332,11 +377,15 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
           <Txt v="overline" color="inkMuted">Restart and disqualification</Txt>
           {msg ? <Txt v="body" color="alertText">{msg}</Txt> : null}
           <Row>
-            <Button label="Restart" variant="secondary" onPress={restart} />
-            <Button label="Re-perform" variant="secondary" onPress={reperform} />
+            <Button label="Restart" variant="secondary" disabled={!running.length} onPress={restart} />
+            <Button label="Re-perform" variant="secondary" disabled={!running.length} onPress={reperform} />
             {!pk ? <Button label="Disqualify" variant="danger" disabled={!live.length} onPress={() => setPick('dq')} /> : null}
             {!pk && dq.length ? <Button label="Reinstate" variant="secondary" onPress={() => setPick('reinstate')} /> : null}
           </Row>
+          <Txt v="caption" color="inkMuted">{running.length
+            ? 'Restart: the athlete stops or makes a mistake; the rule set decides the penalty and how many are allowed. Perform again: the organiser\'s fault (music, mat, equipment); no penalty, the old scores are cancelled.'
+            : live.length ? 'Restart and Perform again are available once a form has started, until the game is released.'
+              : 'Nobody is left to score in this game (disqualified, withdrawn or absent), so there is nothing to perform again. Use Reinstate if the disqualification was a mistake.'}</Txt>
           {pk ? <Txt v="caption" color="inkMuted">In a PK game use Walkover with Disqualified.</Txt> : null}
         </>
       ) : null}
@@ -344,47 +393,61 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
   );
 }
 
-/** PK: choose the forms of this game (web `formsModal`). */
-export function FormsSheet({ v, run, ask, onClose }: SheetCtx) {
+export type FormsMode = 'pk' | 'game' | 'round';
+const FORMS_TITLE: Record<FormsMode, string> = { pk: 'Forms of this game', game: 'Form of this game', round: 'Forms of this round' };
+
+/** Forms: a PK game (web `formsModal`), one cut-off game, or the whole round (chief) — portal Dec 2026. */
+export function FormsSheet({ v, run, ask, onClose, mode = 'pk', roundId }: SheetCtx & { mode?: FormsMode; roundId?: number | null }) {
   const gameId = v.gameId;
-  const { data: o, error } = useLoad(() => api.forms(gameId ?? ''));
+  const { data: o, error } = useLoad(() => (mode === 'round' ? api.roundForms(roundId ?? 0) : api.forms(gameId ?? '')));
   const [sel, setSel] = useState<number[] | null>(null);
-  if (!gameId) return null;
-  if (!o) return <CenterSheet title="Forms of this game" onClose={onClose}><Loading error={error} /></CenterSheet>;
-  return <FormsBody o={o} gameId={o.gameId} run={run} ask={ask} onClose={onClose} sel={sel} setSel={setSel} />;
+  if (mode === 'round' ? !roundId : !gameId) return null;
+  if (!o) return <CenterSheet title={FORMS_TITLE[mode]} onClose={onClose}><Loading error={error} /></CenterSheet>;
+  return <FormsBody o={o} mode={mode} target={mode === 'round' ? roundId! : o.gameId ?? gameId!} run={run} ask={ask} onClose={onClose} sel={sel} setSel={setSel} />;
 }
 
-function FormsBody({ o, gameId, run, ask, onClose, sel, setSel }: { o: GameForms; gameId: string; run: SheetCtx['run']; ask: AskFn; onClose: () => void; sel: number[] | null; setSel: (s: number[]) => void }) {
-  const initial = o.forms.map((f) => o.available.find((a) => a.name === f.name)?.formId ?? 0);
+function formsHint(mode: FormsMode, o: GameForms, editable: boolean): string {
+  if (mode === 'pk') return editable ? 'One form per round of this game.' : 'The forms are locked: scoring has started.';
+  if (mode === 'game') return editable ? 'Only this game performs the form you choose; the rest of the round keeps its forms. Possible until the form starts. A reason is required.' : 'This game has already started, so its form cannot be changed.';
+  if (!editable) return 'This round is closed or its qualifiers are confirmed: its forms cannot be changed.';
+  return o.canAddRemove ? 'Every athlete of the round performs these forms. Nothing is scored yet, so forms can be changed, added or removed.'
+    : 'Every athlete of the round performs these forms. A form with a lock is already scored and cannot be changed; the others can be changed.';
+}
+
+function FormsBody({ o, mode, target, run, ask, onClose, sel, setSel }: { o: GameForms; mode: FormsMode; target: string | number; run: SheetCtx['run']; ask: AskFn; onClose: () => void; sel: number[] | null; setSel: (s: number[]) => void }) {
+  const initial = o.forms.map((f) => f.formId ?? o.available.find((a) => a.name === f.name)?.formId ?? 0);
   const ids = sel ?? (initial.length ? initial : [0]);
+  const editable = o.editable ?? !o.locked;
+  const lock = (i: number) => !!o.forms[i]?.locked;
+  const addRem = mode === 'pk' ? editable : mode === 'round' ? editable && !!o.canAddRemove : false;
   const opts = o.available.map((a) => ({ value: String(a.formId), label: a.name }));
   const set = (i: number, id: number) => setSel(ids.map((x, j) => (j === i ? id : x)));
+  const save = () => ask({
+    title: mode === 'round' ? 'Save the forms of this round?' : 'Save the forms of this game?',
+    reason: mode === 'pk' ? 'Reason (optional)' : 'Reason',
+    reasonRequired: mode !== 'pk',
+    okLabel: 'Save',
+    go: (reason) => void run('Forms', () => (mode === 'round' ? api.setRoundForms(Number(target), ids, reason) : api.setForms(String(target), ids, reason)),
+      mode === 'round' ? 'Forms of the round saved' : mode === 'game' ? 'Form of this game changed' : 'Forms saved'),
+  });
   return (
-    <CenterSheet title="Forms of this game" subtitle={o.locked ? 'The forms are locked: scoring has started.' : 'One form per round of this game.'} onClose={onClose}>
+    <CenterSheet title={FORMS_TITLE[mode]} subtitle={formsHint(mode, o, editable)} onClose={onClose}>
       {ids.map((id, i) => (
         <View key={i} style={{ gap: 4 }}>
-          <Txt v="label">Form {i + 1}</Txt>
-          {o.locked ? <Txt v="body" color="inkMuted">{o.available.find((a) => a.formId === id)?.name ?? o.forms[i]?.name ?? '–'}</Txt>
+          <Txt v="label">Form {i + 1}{lock(i) ? ' · locked' : ''}</Txt>
+          {!editable || lock(i) ? <Txt v="body" color="inkMuted">{o.available.find((a) => a.formId === id)?.name ?? o.forms[i]?.name ?? '–'}</Txt>
             : <ChipRow value={String(id)} options={opts} onChange={(x) => set(i, Number(x))} />}
         </View>
       ))}
-      {!o.locked ? (
+      {editable ? (
         <>
-          <Row>
-            <Button label="Add a form" variant="secondary" disabled={ids.length >= 10} onPress={() => setSel([...ids, 0])} />
-            <Button label="Remove last" variant="secondary" disabled={ids.length <= 1} onPress={() => setSel(ids.slice(0, -1))} />
-          </Row>
-          <Button
-            label="Save forms"
-            block
-            disabled={ids.some((x) => !x)}
-            onPress={() => ask({
-              title: 'Save the forms of this game?',
-              reason: 'Reason (optional)',
-              okLabel: 'Save',
-              go: (reason) => void run('Forms', () => api.setForms(gameId, ids, reason), 'Forms saved'),
-            })}
-          />
+          {addRem ? (
+            <Row>
+              <Button label="Add a form" variant="secondary" disabled={ids.length >= 10} onPress={() => setSel([...ids, 0])} />
+              <Button label="Remove last" variant="secondary" disabled={ids.length <= 1 || lock(ids.length - 1)} onPress={() => setSel(ids.slice(0, -1))} />
+            </Row>
+          ) : null}
+          <Button label="Save forms" block disabled={ids.some((x) => !x)} onPress={save} />
         </>
       ) : null}
     </CenterSheet>
@@ -406,14 +469,31 @@ export function TvLinkSheet({ link, onClose }: { link: DisplayLink; onClose: () 
   // The TV page lives next to the API: the site root is the server address before `/api/v…`.
   const root = baseUrl().replace(/\/+$/, '').replace(/\/api(\/v\d+)?(\/.*)?$/, '');
   const url = key ? `${root}/display/${key}?lang=${texts.lang()}${mode ? `&mode=${mode}` : ''}` : null;
+  // Short address /tv/CODE and its QR code, made again when the fixed view changes (portal Dec 2026).
+  const [made, setMade] = useState<{ mode: string; url: string } | null>(null);
+  const short = made && made.mode === mode ? made.url : null;
+  useEffect(() => {
+    let alive = true;
+    if (key) api.shortLink(key, texts.lang(), mode).then((s) => { if (alive) setMade({ mode, url: s.url }); }, () => {});
+    return () => { alive = false; };
+  }, [key, mode]);
   return (
     <CenterSheet title={`TV link · Ring ${link.ring}`} subtitle="Open this address in the TV browser." onClose={onClose}>
       <Txt v="caption" color="inkMuted">Fixed view</Txt>
       <ChipRow value={mode} options={TV_MODES} onChange={setMode} />
       {url ? (
         <>
+          {short ? (
+            <>
+              <Txt v="caption" color="inkMuted">Short address: type it in the TV browser</Txt>
+              <Txt v="heading" selectable>{short.replace(/^https?:\/\//, '')}</Txt>
+              <Txt v="caption" color="inkMuted">Or scan the QR code with the TV or a phone</Txt>
+              <View style={{ alignItems: 'center' }}><QrCode value={short} size={176} /></View>
+            </>
+          ) : null}
+          <Txt v="caption" color="inkMuted">Full address</Txt>
           <Txt v="body" selectable style={{ fontSize: 14 }}>{url}</Txt>
-          <Txt v="caption" color="inkMuted">Press and hold the address to select and copy it. The old link no longer works.</Txt>
+          <Txt v="caption" color="inkMuted">Press and hold an address to select and copy it. The old link no longer works.</Txt>
           <Button label="Open on this device" icon="tv" variant="secondary" block onPress={() => { onClose(); router.push({ pathname: '/scoreboard', params: { key } }); }} />
         </>
       ) : <Txt v="body" color="alertText">The server sent no display key. Try again, or open the TV link from the web console.</Txt>}
@@ -424,4 +504,5 @@ export function TvLinkSheet({ link, onClose }: { link: DisplayLink; onClose: () 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space[2], flexWrap: 'wrap' },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space[3], fontSize: 16 },
 });

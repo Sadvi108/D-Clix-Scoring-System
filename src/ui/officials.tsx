@@ -10,7 +10,7 @@ const JS: Record<JudgeState, { icon: IconName; label: string }> = {
   sent: { icon: 'check', label: 'Sent' },
   offline: { icon: 'wifi-off', label: 'Offline' },
 };
-export function JudgeStatusGrid({ judges, chipWidth = 76, onPress }: { judges: { no: number; state: JudgeState; detail?: string }[]; chipWidth?: number; onPress?: (judgeNo: number) => void }) {
+export function JudgeStatusGrid({ judges, chipWidth = 76, onPress }: { judges: { no: number; state: JudgeState; detail?: string; label?: string }[]; chipWidth?: number; onPress?: (judgeNo: number) => void }) {
   const { c } = useTheme();
   return (
     <View style={styles.judges} accessibilityLabel="Judge submissions">
@@ -23,12 +23,12 @@ export function JudgeStatusGrid({ judges, chipWidth = 76, onPress }: { judges: {
         }[j.state];
         return (
           <Pressable key={j.no} disabled={!onPress} onPress={() => onPress?.(j.no)} accessibilityRole={onPress ? 'button' : undefined}
-            accessibilityLabel={`Judge ${j.no}, ${JS[j.state].label}${onPress ? '. Tap for options' : ''}`}
-            style={({ pressed }) => [styles.judge, { width: chipWidth, backgroundColor: t.bg, borderColor: t.border, opacity: pressed ? 0.7 : 1 }, j.detail ? { height: 76 } : null]}>
+            accessibilityLabel={`Judge ${j.no}, ${j.label ?? JS[j.state].label}${onPress ? '. Tap for options' : ''}`}
+            style={({ pressed }) => [styles.judge, { width: chipWidth, backgroundColor: t.bg, borderColor: t.border, opacity: pressed ? 0.7 : 1 }, j.detail || j.label ? { height: undefined, minHeight: 76, paddingVertical: 6 } : null]}>
             <Txt v="scoreMd">J{j.no}</Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
               <Icon name={JS[j.state].icon} size={12} color={t.fg} />
-              <Txt v="caption" color={t.fg} style={{ fontSize: 11 }}>{JS[j.state].label}</Txt>
+              <Txt v="caption" color={t.fg} style={{ fontSize: 11, flexShrink: 1, textAlign: 'center' }}>{j.label ?? JS[j.state].label}</Txt>
             </View>
             {j.detail ? <Txt v="caption" color={t.fg} style={{ fontSize: 11 }}>{j.detail}</Txt> : null}
           </Pressable>

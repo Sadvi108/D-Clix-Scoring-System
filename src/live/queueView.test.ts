@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cutoffOpCurrent, cutoffReview, opState } from './__fixtures__/console';
+import { buildConsoleView, type ConsoleViewInput } from './consoleView';
+import { buildQueueExtras, catOf, seatReady, seatText } from './queueView';
+
+const input = (p: Partial<ConsoleViewInput> = {}): ConsoleViewInput => ({ state: opState(cutoffOpCurrent), review: null, role: 'OPERATOR', conn: true, sinceRecvMs: 0, ...p });
+const shown = (v: ReturnType<typeof buildConsoleView>) => Object.keys(v.actions).sort();
+const W = { name: 'RECOGNIZED INDIVIDUAL WANITA', ageGroup: 'Cadet', gender: 'Female' };
+const L = { name: 'RECOGNIZED INDIVIDUAL LELAKI', ageGroup: 'Cadet', gender: 'Male' };
+
+test('category: same key and colour for the same category; text skips blanks', () => {
+  assert.equal(catOf(W)?.key, catOf({ ...W, round: 'FINAL' })?.key);
+  assert.notEqual(catOf(W)?.color, catOf(L)?.color);
+  assert.equal(catOf({ name: 'A', gender: 'Male' })?.text, 'A · Male');
+  assert.equal(catOf(null), null);
+});
+
+test('queue: held games that play next come first; a new category gets a gap and an alert', () => {
+  const st = {
+    ...opState(cutoffOpCurrent),
+    next: [
+      { gameId: 'g-2', gameNo: 2, label: 'TWO', kind: 'CUTOFF' as const, cat: W },
+      { gameId: 'g-3', gameNo: 3, label: 'THREE', kind: 'CUTOFF' as const, cat: L },
+      { gameId: 'g-4', gameNo: 4, label: 'FOUR', kind: 'PK' as const, cat: L, scheduled: true },
+    ],
+    held: [
+      { gameId: 'g-9', gameNo: 9, label: 'NINE', cat: { ...W, round: 'FINAL' }, reason: 'Injured', pending: true },
+      { gameId: 'g-8', gameNo: 8, label: 'EIGHT', cat: W, reason: null },
+    ],
+    pending: { count: 2, rounds: [{ name: 'A' }, { name: 'B' }] },
+  };
+  const x = buildQueueExtras(st, 'OPERATOR', { canHold: true });
+  assert.deepEqual(x.next.map((r) => [r.gameNo, r.pending, r.newCat, r.canHold]), [['9', true, false, false], ['2', false, false, true], ['3', false, true, true], ['4', false, false, false]]);
+  assert.equal(x.catAlert, null); // next game (2) is the same category as the one on the mat
+  assert.deepEqual(x.held.map((h) => [h.gameNo, h.reason, h.pending, h.sub]), [['9', 'Injured', true, 'RECOGNIZED INDIVIDUAL WANITA · Cadet · Female · FINAL'], ['8', null, false, 'RECOGNIZED INDIVIDUAL WANITA · Cadet · Female']]);
+  assert.equal(x.pending, null); // operator: no confirmation alert
+  const chief = buildQueueExtras({ ...st, next: st.next.slice(1) }, 'CHIEF', { canHold: true });
+  assert.match(chief.catAlert ?? '', /^Next game 3 is another category: RECOGNIZED INDIVIDUAL LELAKI · Cadet · Male\./);
+  assert.equal(chief.pending?.count, 2);
+  assert.match(chief.pending?.text ?? '', /\(2\): A; B\./);
+});
+
+test('seat text follows the device; ready = signed in and online', () => {
+  assert.equal(seatText({ status: 'OFFLINE', ageSec: 30, online: false }, 'ON_MAT'), 'Offline · 30 s ago');
+  assert.equal(seatText({ status: 'OFFLINE', ageSec: 300, online: false, unsent: 2 }, 'ON_MAT'), 'Offline · 5 min ago (2 unsent)');
+  assert.equal(seatText({ status: 'EMPTY', online: false }, 'ON_MAT'), 'Not signed in');
+  assert.equal(seatText({ status: 'WAITING', online: true }, 'ON_MAT'), 'Ready');
+  assert.equal(seatText({ status: 'WAITING', online: true }, 'SCORING_OPEN'), 'Ready · no entry yet');
+  assert.equal(seatText({ status: 'DRAFT', online: true }, 'SCORING_OPEN'), 'Scoring…');
+  assert.equal(seatReady({ status: 'EMPTY', online: false }), false);
+  const v = buildConsoleView(input());
+  assert.deepEqual([v.readyCount, v.notReady], [2, [3]]);
+});
+
+test('clock buttons: none once stopped, only Stop when the time ran out; hold and forms on the mat', () => {
+  const stopped = buildConsoleView(input({ state: opState(cutoffOpCurrent, { clock: { state: 'STOPPED', running: false, remainingMs: 0, elapsedMs: 5000 } }) }));
+  assert.deepEqual(shown(stopped), ['more', 'release']);
+  assert.equal(stopped.stoppedNote, true);
+  const done = buildConsoleView(input({ state: opState(cutoffOpCurrent, { clock: { state: 'DONE', running: false, remainingMs: 0, elapsedMs: 90000 } }) }));
+  assert.ok(done.actions.stop && !done.actions.pause);
+  const onMat = { stage: 'ON_MAT' as const, scoringOpen: false, clock: { state: 'READY', running: false, remainingMs: 90000, elapsedMs: 0 } };
+  const st = { ...opState(cutoffOpCurrent, onMat), settings: { formOverride: true }, round: { id: 77, name: 'FINAL' } };
+  assert.deepEqual(shown(buildConsoleView(input({ state: st }))), ['gameForms', 'hold', 'more', 'noshow', 'start', 'withdraw']);
+  const chief = buildConsoleView(input({ state: st, role: 'CHIEF' }));
+  assert.ok(chief.actions.roundForms);
+  assert.equal(chief.roundId, 77);
+});
+
+test('board: averages per part and why a figure was dropped', () => {
+  const rv = structuredClone(cutoffReview);
+  const a = rv.forms[0].athletes[0];
+  a.accAverage = 4.5; a.presAverage = '2.80';
+  a.judges[0] = { ...a.judges[0], counted: true, accCounted: false, accExcluded: 'HIGH' };
+  const v = buildConsoleView(input({ review: rv }));
+  assert.deepEqual([v.board[0].accAverage, v.board[0].presAverage], ['4.50', '2.80']);
+  const r = v.board[0].rows.find((x) => x.seat === a.judges[0].seat);
+  assert.equal(r?.accWhy, 'HIGH');
+  assert.equal(v.dropped, true);
+});

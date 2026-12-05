@@ -8,6 +8,7 @@ import type { Athlete, Corner, DisplayLink, DisplayMode, QueueGame } from '@/api
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { api } from '@/live';
 import type { ConsoleView } from '@/live/consoleView';
+import type { HeldRow, NextRow } from '@/live/queueView';
 import { usePkSides } from '@/features/judge/sideLayout';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
@@ -16,7 +17,7 @@ import { AthletePlate, MatchBar } from '@/ui/match';
 import { Segmented, StepTrack } from '@/ui/officials';
 import { Button, Icon, Panel, Txt } from '@/ui/primitives';
 import { ActionSheet } from './ActionSheet';
-import { ActionsPanel, JudgeBoard, JudgeTiles, Provisional, TapsPanel, TiePanel } from './panels';
+import { ActionsPanel, askHold, JudgeBoard, JudgeTiles, Provisional, TapsPanel, TiePanel } from './panels';
 import { FormsSheet, MoreSheet, SeatSheet, TieSheet, TvLinkSheet, WalkoverSheet, type Ask } from './sheets';
 import { useConsoleLive, type RunFn } from './useConsoleLive';
 
@@ -65,7 +66,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
   const [stopping, setStopping] = useState<string | null>(null);
   const [seatNo, setSeatNo] = useState<number | null>(null);
   const [asking, setAsking] = useState<Ask | null>(null);
-  const [sheet, setSheet] = useState<'walkover' | 'winner' | 'rematch' | 'more' | 'forms' | null>(null);
+  const [sheet, setSheet] = useState<'walkover' | 'winner' | 'rematch' | 'more' | 'forms' | 'gameForms' | 'roundForms' | null>(null);
   const [tvLink, setTvLink] = useState<DisplayLink | null>(null);
   // A sheet opened for one game never acts on the next one: everything closes when the game changes.
   const [shownGame, setShownGame] = useState(v.gameId);
@@ -86,7 +87,8 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       // A finished game opens its History page (referee figures, taps, audit).
       <Pressable key={q.gameId} disabled={part !== 'prev'} accessibilityRole={part === 'prev' ? 'button' : undefined}
         onPress={() => router.push({ pathname: '/chief/game/[id]', params: v.ring ? { id: q.gameId, ring: v.ring } : { id: q.gameId } })}
-        style={({ pressed }) => [styles.q, { borderColor: part === 'now' ? c.gold : c.hairline, backgroundColor: part === 'now' ? c.goldSoft : pressed ? c.surfaceRaised : part === 'prev' ? 'transparent' : c.surfaceRaised }]}>
+        style={({ pressed }) => [styles.q, { borderColor: part === 'now' ? c.gold : c.hairline, backgroundColor: part === 'now' ? c.goldSoft : pressed ? c.surfaceRaised : part === 'prev' ? 'transparent' : c.surfaceRaised },
+          part === 'now' && v.extras.nowCat ? { borderLeftWidth: 6, borderLeftColor: v.extras.nowCat.color } : null]}>
         <Txt v="scoreMd" color={part === 'prev' ? 'inkMuted' : 'ink'} style={{ width: 52, fontSize: 20 }}>{q.gameNo}</Txt>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt v="label" numberOfLines={1}>{q.label}</Txt>
@@ -95,6 +97,56 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
         {tag ? <Txt v="overline" color={bad ? 'alertText' : tag === 'Released' ? 'okText' : part === 'now' ? 'goldText' : 'inkMuted'} style={{ fontSize: 10 }}>{tag}</Txt> : null}
       </Pressable>
     );
+  };
+  // Coming games (portal Dec 2026): category colour bar, a gap where the category changes, games unheld
+  // while another is scored ("Plays after current"), and Hold on a coming cut-off game.
+  const nextRow = (q: NextRow) => (
+    <View key={q.gameId} style={[styles.q, { borderColor: c.hairline, backgroundColor: c.surfaceRaised, borderLeftWidth: q.cat ? 6 : 1, borderLeftColor: q.cat?.color ?? c.hairline }, q.newCat && { marginTop: 10 }]}>
+      <Txt v="scoreMd" style={{ width: 52, fontSize: 20 }}>{q.gameNo}</Txt>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Txt v="label" numberOfLines={1}>{q.label}</Txt>
+        {q.sub ? <Txt v="caption" color="inkMuted" numberOfLines={2} style={{ fontSize: 11 }}>{q.sub}</Txt> : null}
+        {q.canHold && v.gameId ? <Button label="Hold" variant="secondary" disabled={busy} onPress={() => askHold(ask, run, q.gameId, q.gameNo)} style={{ alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: 12, marginTop: 2 }} /> : null}
+      </View>
+      {q.pending ? <Txt v="overline" color="goldText" style={{ fontSize: 10 }}>Plays after current</Txt> : null}
+    </View>
+  );
+  const ex = v.extras;
+  const heldRow = (h: HeldRow) => (
+    <View key={h.gameId} style={[styles.q, { flexDirection: 'column', alignItems: 'stretch', borderColor: c.gold, backgroundColor: c.goldSoft, borderLeftWidth: h.cat ? 6 : 1, borderLeftColor: h.cat?.color ?? c.gold }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Txt v="scoreMd" style={{ width: 44, fontSize: 20 }}>{h.gameNo}</Txt>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt v="label" numberOfLines={1}>{h.label}</Txt>
+          {h.sub ? <Txt v="caption" color="inkMuted" numberOfLines={2} style={{ fontSize: 11 }}>{h.sub}</Txt> : null}
+          {h.reason ? <Txt v="caption" numberOfLines={2} style={{ fontSize: 11 }}>Reason: {h.reason}</Txt> : null}
+        </View>
+        <Txt v="overline" color="goldText" style={{ fontSize: 10 }}>{h.pending ? 'Plays after current' : 'On hold'}</Txt>
+      </View>
+      {!h.pending ? (
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          <Button label="Unhold" variant="secondary" disabled={busy} style={{ minHeight: 34, paddingHorizontal: 12 }} onPress={() => ask({
+            title: 'Unhold this game?', text: 'The game goes back to the queue and plays in its turn.', okLabel: 'Unhold game',
+            go: () => void run('Unhold', () => api.unhold(h.gameId), (r) => ((r as { outcome?: string } | undefined)?.outcome === 'QUEUED' ? 'Another game is being scored: this game plays right after it' : 'Game is back in the queue')),
+          })} />
+          <Button label="No-show" variant="secondary" disabled={busy} style={{ minHeight: 34, paddingHorizontal: 12 }} onPress={() => ask({
+            title: 'Record a no-show?', text: `Game ${h.gameNo}: for an athlete who has not performed at all.`, reason: 'Reason', reasonRequired: true, okLabel: 'Record no-show',
+            go: (reason) => void run('No-show', () => api.noShow(h.gameId, reason), 'Recorded'),
+          })} />
+          <Button label="Withdraw" variant="secondary" disabled={busy} style={{ minHeight: 34, paddingHorizontal: 12 }} onPress={() => ask({
+            title: 'Withdraw the athlete?', text: `Game ${h.gameNo}: the athlete cannot continue and gets no rank.`, reason: 'Reason', reasonRequired: true, okLabel: 'Withdraw', danger: true,
+            go: (reason) => void run('Withdraw', () => api.withdraw(h.gameId, reason), 'Recorded'),
+          })} />
+        </View>
+      ) : null}
+    </View>
+  );
+  const unholdAll = () => {
+    const ids = ex.held.filter((h) => !h.pending).map((h) => h.gameId);
+    ask({
+      title: `Unhold all ${ids.length} games?`, text: 'All held games go back to the queue and play in their turn.', okLabel: 'Unhold all',
+      go: () => void run('Unhold all', async () => { for (const id of ids) await api.unhold(id); }, `${ids.length} games are back in the queue`),
+    });
   };
   const section = (label: string) => <Txt v="overline" color="inkMuted" style={{ fontSize: 10, marginTop: 4 }}>{label}</Txt>;
 
@@ -108,20 +160,33 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       <View style={styles.ph}><Txt v="overline" color="inkMuted">{v.ring ? `Ring ${v.ring}` : 'Ring'} queue</Txt></View>
       {v.queue.previous.length ? <>{section('Previous')}{v.queue.previous.slice(0, 4).map((q) => queueRow(q, 'prev'))}</> : null}
       {v.queue.now ? <>{section('Now')}{queueRow(v.queue.now, 'now')}</> : null}
-      {section(v.queue.next.length ? 'Next' : 'Next · nothing queued')}
-      {v.queue.next.map((q) => queueRow(q, 'next'))}
+      {section(ex.next.length ? 'Next' : 'Next · nothing queued')}
+      {ex.next.map(nextRow)}
+      {ex.held.length ? (
+        <>
+          <View style={[styles.ph, { marginTop: 6 }]}>
+            {section(`Held games (${ex.held.length})`)}
+            {ex.held.filter((h) => !h.pending).length > 1 ? <Button label="Unhold all" variant="secondary" disabled={busy} onPress={unholdAll} style={{ minHeight: 34, paddingHorizontal: 12 }} /> : null}
+          </View>
+          {ex.held.map(heldRow)}
+        </>
+      ) : null}
     </Panel>
   );
 
   const tags = [
     v.waiting === 'OPERATOR_START' ? 'Waiting for start' : v.waiting === 'PAUSED' ? 'Paused' : v.waiting === 'STOPPED' ? 'Stopped' : null,
     v.tie?.state === 'OPEN' ? 'Tie' : null,
+    v.formChanged ? 'Form changed' : null,
   ].filter((t): t is string => !!t);
 
   const act = v.actions;
   const clockButtons = gameId ? (
     <View style={styles.btnRow}>
-      {act.start ? <Button label={act.start.label} icon="play" disabled={busy} onPress={() => run('Start', () => api.start(gameId))} /> : null}
+      {act.start ? <Button label={act.start.label} icon="play" disabled={busy} onPress={() => (v.notReady.length
+        ? ask({ title: 'A referee is not ready', text: `Not ready: ${v.notReady.map((n) => `J${n}`).join(', ')} (not signed in or offline). Start anyway?`, okLabel: 'Start', go: () => void run('Start', () => api.start(gameId)) })
+        : void run('Start', () => api.start(gameId)))} /> : null}
+      {v.stoppedNote ? <Txt v="overline" color="inkMuted">Stopped</Txt> : null}
       {act.pause ? <Button label={act.pause.label} icon="pause" variant="secondary" disabled={busy} onPress={() => run('Pause', () => api.pause(gameId))} /> : null}
       {act.resume ? <Button label={act.resume.label} icon="play" disabled={busy} onPress={() => run('Resume', () => api.resume(gameId))} /> : null}
       {act.stop ? <Button label={act.stop.label} icon="stop" variant="danger" disabled={busy} onPress={() => setStopping(gameId)} /> : null}
@@ -160,7 +225,8 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       {v.mode === 'game' ? (
         <>
           <TiePanel v={v} busy={busy} onWinner={() => setSheet('winner')} onRematch={() => setSheet('rematch')} />
-          <ActionsPanel v={v} run={run} ask={ask} busy={busy} onWalkover={() => setSheet('walkover')} onMore={() => setSheet('more')} onForms={() => setSheet('forms')} onRematch={() => setSheet('rematch')} />
+          <ActionsPanel v={v} run={run} ask={ask} busy={busy} onWalkover={() => setSheet('walkover')} onMore={() => setSheet('more')} onForms={() => setSheet('forms')} onRematch={() => setSheet('rematch')}
+            onGameForms={() => setSheet('gameForms')} onRoundForms={() => setSheet('roundForms')} />
         </>
       ) : null}
       {v.mode === 'game' || v.mode === 'empty' ? (
@@ -204,6 +270,12 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
           <View style={{ flex: 1, gap: space[3], minWidth: 0 }}>
             {!v.conn ? <Notice text="Offline. Actions are paused until the connection returns." /> : null}
             <Notice text={error} tone="alert" />
+            {v.extras.pending ? (
+              <Pressable accessibilityRole="button" onPress={() => router.push('/chief/rounds')}>
+                <Notice text={v.extras.pending.text} tone="alert" />
+              </Pressable>
+            ) : null}
+            {v.extras.catAlert ? <Notice text={v.extras.catAlert} /> : null}
             {main}
           </View>
           {!wide ? queue : null}
@@ -221,6 +293,8 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       {sheet === 'winner' || sheet === 'rematch' ? <TieSheet {...sheetCtx} mode={sheet === 'winner' ? 'WINNER' : 'REMATCH'} /> : null}
       {sheet === 'more' ? <MoreSheet {...sheetCtx} /> : null}
       {sheet === 'forms' ? <FormsSheet {...sheetCtx} /> : null}
+      {sheet === 'gameForms' ? <FormsSheet {...sheetCtx} mode="game" /> : null}
+      {sheet === 'roundForms' ? <FormsSheet {...sheetCtx} mode="round" roundId={v.roundId} /> : null}
       {tvLink ? <TvLinkSheet link={tvLink} onClose={() => setTvLink(null)} /> : null}
       {asking ? (
         <ActionSheet

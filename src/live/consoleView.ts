@@ -3,12 +3,13 @@
 // the judge board (draft yellow, sent green, dropped struck through), PK suggestion, tie, queue.
 import type { Corner, Current, DisplayMode, QueueGame, Review, RingState, Role, SeatState, Athlete } from '../api/types';
 import { clockView, type ClockView } from './clock';
+import { buildQueueExtras, seatReady, seatText, type QueueExtras } from './queueView';
 
-export type ConsoleAction = 'start' | 'pause' | 'resume' | 'stop' | 'declare' | 'release' | 'walkover' | 'noshow' | 'withdraw' | 'more' | 'forms';
+export type ConsoleAction = 'start' | 'pause' | 'resume' | 'stop' | 'declare' | 'release' | 'walkover' | 'noshow' | 'withdraw' | 'more' | 'forms' | 'gameForms' | 'roundForms' | 'hold';
 export type ConsoleMode = 'loading' | 'empty' | 'other' | 'game';
 export type SeatStatus = NonNullable<SeatState['status']>;
 
-export interface SeatTile { seat: number; status: SeatStatus; online: boolean; unsent: number; device: string | null; totals: string | null }
+export interface SeatTile { seat: number; status: SeatStatus; online: boolean; unsent: number; device: string | null; totals: string | null; /** Real device state (portal Dec 2026). */ text: string; ready: boolean }
 export interface BoardRow {
   seat: number;
   state: 'NONE' | 'DRAFT' | 'SENT';
@@ -19,9 +20,12 @@ export interface BoardRow {
   offAcc: boolean;
   offPres: boolean;
   excluded: 'HIGH' | 'LOW' | null;
+  /** Which way a dropped accuracy / presentation figure went. */
+  accWhy: 'HIGH' | 'LOW' | null;
+  presWhy: 'HIGH' | 'LOW' | null;
   seatStatus: SeatStatus;
 }
-export interface BoardColumn { corner: Corner; name: string; team: string; rows: BoardRow[]; average: string | null }
+export interface BoardColumn { corner: Corner; name: string; team: string; rows: BoardRow[]; average: string | null; accAverage: string | null; presAverage: string | null }
 
 export interface ConsoleView {
   mode: ConsoleMode;
@@ -45,6 +49,18 @@ export interface ConsoleView {
   /** `rematchForms`: a PK tie, chief only — the forms a rematch may be ordered on (portal Dec 2026). */
   declare: { suggested: 'BLUE' | 'RED' | 'TIE' | 'NONE' | null; waitForChief: boolean; rematchForms: { formNo: number; name?: string }[] | null } | null;
   seats: SeatTile[];
+  /** Seats signed in and online. */
+  readyCount: number;
+  /** Seats not ready: Start asks first. */
+  notReady: number[];
+  /** The game was stopped: no clock buttons. */
+  stoppedNote: boolean;
+  /** This cut-off game performs other forms than its round. */
+  formChanged: boolean;
+  roundId: number | null;
+  /** Some figure is struck through: show the legend. */
+  dropped: boolean;
+  extras: QueueExtras;
   sentCount: number;
   seatCount: number;
   board: BoardColumn[];
@@ -84,6 +100,10 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     } else if (started && cur.clock?.state === 'PAUSED') {
       actions.resume = { label: 'Resume' };
       actions.stop = { label: 'Stop game' };
+    } else if (started && stopped) {
+      // Pause and Stop would both be refused once the game is stopped.
+    } else if (started && cur.clock?.state === 'DONE') {
+      actions.stop = { label: 'Stop game' };
     } else if (started) {
       actions.pause = { label: 'Pause' };
       actions.stop = { label: 'Stop game' };
@@ -98,6 +118,10 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
       if (cur.stage === 'ON_MAT' && !begun) actions.noshow = { label: 'No-show' };
       if (cur.stage === 'ON_MAT' || (started && !(cur.submissions?.sent ?? 0))) actions.withdraw = { label: 'Withdraw' };
     }
+    const onMatFree = !pk && app && cur.stage === 'ON_MAT' && !stopped;
+    if (onMatFree && st?.settings?.formOverride) actions.gameForms = { label: 'Change form (this game)' };
+    if (onMatFree && i.role === 'CHIEF' && st?.round?.id) actions.roundForms = { label: 'Change round forms' };
+    if (onMatFree) actions.hold = { label: 'Hold' };
     if (app) actions.more = { label: 'More actions' };
     if (pk && app && cur.stage !== 'RELEASED') actions.forms = { label: 'Forms of this game' };
   }
@@ -113,7 +137,7 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     const draft = (s.draft ?? []).map((x) => sum(x.accuracy, x.presentation)).filter((x): x is string => x != null);
     const status: SeatStatus = s.status ?? (s.online ? 'WAITING' : 'OFFLINE');
     const totals = status === 'SENT' ? sent.join(' · ') || null : status === 'DRAFT' ? draft.join(' · ') || null : null;
-    return { seat: s.seat, status, online: s.online, unsent: s.unsent ?? 0, device: s.device ?? null, totals };
+    return { seat: s.seat, status, online: s.online, unsent: s.unsent ?? 0, device: s.device ?? null, totals, text: seatText(s, cur?.stage ?? ''), ready: seatReady(s) };
   });
 
   const athletes = cur ? [...cur.athletes].sort((a, b) => (a.corner === 'RED' ? 1 : 0) - (b.corner === 'RED' ? 1 : 0)) : [];
@@ -137,10 +161,13 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
         offAcc: isSent && rj?.accCounted === false,
         offPres: isSent && rj?.presCounted === false,
         excluded: isSent ? rj?.excluded ?? null : null,
+        accWhy: isSent && rj?.counted && rj.accCounted === false ? rj.accExcluded ?? null : null,
+        presWhy: isSent && rj?.counted && rj.presCounted === false ? rj.presExcluded ?? null : null,
         seatStatus: s.status ?? (s.online ? 'WAITING' : 'OFFLINE'),
       };
     });
-    return { corner: a.corner, name: a.name, team: a.team ?? '', rows, average: ra?.provisional ?? null };
+    const avg = (x: string | number | null | undefined) => (x == null ? null : typeof x === 'number' ? x.toFixed(2) : x);
+    return { corner: a.corner, name: a.name, team: a.team ?? '', rows, average: ra?.provisional ?? null, accAverage: avg(ra?.accAverage), presAverage: avg(ra?.presAverage) };
   });
 
   const tieState = i.review?.tie ?? null;
@@ -166,6 +193,13 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     actions,
     declare,
     seats,
+    readyCount: seats.filter((s) => s.ready).length,
+    notReady: seats.filter((s) => !s.ready).map((s) => s.seat),
+    stoppedNote: !!cur && started && stopped,
+    formChanged: !!cur?.formChanged,
+    roundId: st?.round?.id ?? null,
+    dropped: board.some((b) => b.rows.some((r) => r.offTotal || r.offAcc || r.offPres)),
+    extras: buildQueueExtras(st, i.role, { canHold: true }),
     sentCount: cur?.submissions?.sent ?? seats.filter((s) => s.status === 'SENT').length,
     seatCount: cur?.submissions?.total ?? seats.length,
     board,
