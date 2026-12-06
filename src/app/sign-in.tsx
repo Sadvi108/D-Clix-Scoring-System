@@ -93,6 +93,8 @@ export default function SignIn() {
   };
   const back = () => { setErr(null); setPin((p) => p.slice(0, -1)); };
 
+  // Android does not shrink text to fit, so size the Sign in label from the key width (bold ≈ 0.56 em a letter).
+  const labelSize = (label: string) => Math.max(11, Math.min(20, Math.floor((keyW - 12) / (label.length * 0.56))));
   const key = (label: string, onPress: () => void, opts: { icon?: 'backspace'; primary?: boolean; disabled?: boolean; a11y?: string } = {}) => (
     <Pressable key={label} onPress={() => { Haptics.selectionAsync(); onPress(); }} disabled={opts.disabled}
       accessibilityRole="button" accessibilityLabel={opts.a11y ?? label} accessibilityState={{ disabled: !!opts.disabled }}
@@ -103,7 +105,7 @@ export default function SignIn() {
         opacity: opts.disabled ? 0.55 : pressed && opts.primary ? 0.85 : 1,
       }]}>
       {opts.icon ? <Icon name={opts.icon} size={26} color={N.ink} />
-        : <Txt style={{ fontFamily: opts.primary ? fonts.sansBold : fonts.display, fontSize: opts.primary ? 20 : 30, lineHeight: opts.primary ? 26 : 34, color: opts.primary ? N.onGold : N.ink }}>{label}</Txt>}
+        : <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontFamily: opts.primary ? fonts.sansBold : fonts.display, fontSize: opts.primary ? labelSize(label) : 30, lineHeight: opts.primary ? Math.round(labelSize(label) * 1.3) : 34, color: opts.primary ? N.onGold : N.ink, textAlign: 'center' }}>{label}</Txt>}
     </Pressable>
   );
 
