@@ -6,7 +6,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeypadCapture } from '@/device/keypad';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { session, texts, useSession, useTexts } from '@/live';
@@ -38,6 +38,7 @@ export default function SignIn() {
   const sess = useSession();
   const tx = useTexts();
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const compact = height < 640; // phone in landscape
   const roomy = height >= 900;
   // Phone in landscape: logo and PIN boxes on the left, keypad on the right, so nothing scrolls.
@@ -50,7 +51,8 @@ export default function SignIn() {
   const keyW = (padW - gap * 2) / 3;
   // Key height follows the screen height so all four rows fit without scrolling (tablet landscape included).
   const keyH = side
-    ? Math.round(Math.max(44, Math.min(72, (height - space[3] * 2 - gap * 3 - 12) / 4)))
+    // The status bar and Android's gesture bar take part of the height (a 360 dp phone lost its last row).
+    ? Math.round(Math.max(44, Math.min(72, (height - insets.top - insets.bottom - space[3] * 2 - gap * 3 - 12) / 4)))
     : Math.round(Math.max(48, Math.min(86, keyW * 0.46, (height - 500) / 4 - gap * 0.75)));
   const headW = side ? Math.round(avail * 0.48) - space[4] : padW;
   const slot = Math.min(side ? 48 : 64, (headW * (side ? 0.95 : 0.76) - 5 * (side ? 8 : 12)) / 6);
