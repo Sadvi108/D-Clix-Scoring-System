@@ -16,7 +16,7 @@ test('modes', () => {
 test('buttons follow the stage like the web app', () => {
   const onMat = buildConsoleView(input({ state: opState(cutoffOpCurrent, { stage: 'ON_MAT', scoringOpen: false, waiting: 'OPERATOR_START', clock: { state: 'READY', running: false, remainingMs: 90000, elapsedMs: 0 } }) }));
   assert.deepEqual(shown(onMat), ['hold', 'more', 'noshow', 'start', 'withdraw']);
-  assert.equal(onMat.actions.start?.label, 'Start form 1');
+  assert.equal(onMat.actions.start?.label, 'Start game (Form 1)');
   assert.deepEqual(shown(buildConsoleView(input())), ['more', 'pause', 'stop']);
   const paused = buildConsoleView(input({ state: opState(cutoffOpCurrent, { clock: { state: 'PAUSED', running: false, remainingMs: 70000, elapsedMs: 20000 } }) }));
   assert.deepEqual(shown(paused), ['more', 'resume', 'stop']);
@@ -91,4 +91,11 @@ test('a PK tie: the chief may also order a rematch, on the forms of the game', (
   assert.deepEqual(buildConsoleView(input({ state: st, review: tiePk, role: 'CHIEF' })).declare?.rematchForms, [{ formNo: 1, name: 'Keumgang' }]);
   assert.equal(buildConsoleView(input({ state: st, review: tiePk })).declare?.rematchForms, null);
   assert.equal(buildConsoleView(input({ state: st, review: pkReview, role: 'CHIEF' })).declare?.rematchForms, null);
+});
+
+test('free seat: follows hasJudge when the server sends it, else any seat that is not empty', () => {
+  const st = opState(cutoffOpCurrent);
+  const seats = [{ seat: 1, online: true, status: 'EMPTY' as const, hasJudge: true }, { seat: 2, online: true, status: 'WAITING' as const, hasJudge: false }, { seat: 3, online: false, status: 'EMPTY' as const }, { seat: 4, online: true, status: 'WAITING' as const }];
+  const v = buildConsoleView(input({ state: { ...st, seats } }));
+  assert.deepEqual(v.seats.map((s) => s.canFree), [true, false, false, true]);
 });

@@ -142,7 +142,7 @@ export function roundsView(d: RoundsList): RoundsView {
   return { pk, rounds, groups, empty: !pk.length && !rounds.length };
 }
 
-const ROW_STATUS: Record<string, string> = { DISQUALIFIED: 'DQ', WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show' };
+const ROW_STATUS: Record<string, string> = { DISQUALIFIED: 'DQ', WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show', STOPPED: 'Stopped (not finished)' };
 export interface ResultLine { entryId: number; rank: string; name: string; team: string; total: string; part: string; presentation: string; tie: boolean; bold: boolean; tag: Tag | null; rematch: string | null; canSettle: boolean }
 export interface ResultsView {
   title: string;
@@ -161,11 +161,12 @@ const dash = (s: string | null | undefined) => (s == null ? '—' : s);
 
 export function resultsView(rr: RoundResults, role: Role): ResultsView {
   const rows = rr.rows.map((r): ResultLine => {
-    const tag: Tag | null = r.status !== 'OK' ? { label: ROW_STATUS[r.status] ?? r.status, tone: 'bad' }
+    const tag: Tag | null = r.status !== 'OK' ? { label: ROW_STATUS[r.status] ?? r.status, tone: r.status === 'STOPPED' ? 'warn' : 'bad' }
       : r.medal ? { label: medalName(r.medal), tone: 'ok' }
       : r.qualified === true ? { label: 'Qualified', tone: 'ok' }
         : r.qualified === false ? { label: 'Out', tone: 'idle' }
-          : !r.scored ? { label: 'Not scored', tone: 'warn' } : null;
+          : r.scored && r.rank != null ? { label: 'Scored', tone: 'ok' }
+            : !r.scored ? { label: 'Not scored', tone: 'warn' } : null;
     const rm = r.rematch;
     const rematch = !rm || (!rm.pending && rm.total == null) ? null
       : rm.pending ? 'Rematch not finished' : `Rematch ${rm.total} · all judges ${dash(rm.allJudgeTotal)}`;

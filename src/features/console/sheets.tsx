@@ -58,7 +58,7 @@ export function SeatSheet({ v, run, ask, onClose, seat }: SheetCtx & { seat: Sea
           />
         </>
       ) : null}
-      {seat.status !== 'EMPTY' ? (
+      {seat.canFree ? (
         <Button
           label="Free this seat"
           variant="danger"

@@ -9,7 +9,7 @@ export type ConsoleAction = 'start' | 'pause' | 'resume' | 'stop' | 'declare' | 
 export type ConsoleMode = 'loading' | 'empty' | 'other' | 'game';
 export type SeatStatus = NonNullable<SeatState['status']>;
 
-export interface SeatTile { seat: number; status: SeatStatus; online: boolean; unsent: number; device: string | null; totals: string | null; /** Real device state (portal Dec 2026). */ text: string; ready: boolean }
+export interface SeatTile { seat: number; status: SeatStatus; online: boolean; unsent: number; device: string | null; totals: string | null; /** Real device state (portal Dec 2026). */ text: string; ready: boolean; /** A judge holds the seat, so it can be freed. */ canFree: boolean }
 export interface BoardRow {
   seat: number;
   state: 'NONE' | 'DRAFT' | 'SENT';
@@ -96,7 +96,7 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
   if (cur && mode === 'game') {
     if (cur.stage === 'ON_MAT' && !stopped) {
       const nf = cur.forms.find((f) => f.status !== 'DONE')?.formNo ?? formNo;
-      actions.start = { label: cur.forms.length > 1 ? `Start form ${nf}` : 'Start' };
+      actions.start = { label: cur.forms.length > 1 ? `Start game (Form ${nf})` : 'Start game' };
     } else if (started && cur.clock?.state === 'PAUSED') {
       actions.resume = { label: 'Resume' };
       actions.stop = { label: 'Stop game' };
@@ -137,7 +137,7 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     const draft = (s.draft ?? []).map((x) => sum(x.accuracy, x.presentation)).filter((x): x is string => x != null);
     const status: SeatStatus = s.status ?? (s.online ? 'WAITING' : 'OFFLINE');
     const totals = status === 'SENT' ? sent.join(' · ') || null : status === 'DRAFT' ? draft.join(' · ') || null : null;
-    return { seat: s.seat, status, online: s.online, unsent: s.unsent ?? 0, device: s.device ?? null, totals, text: seatText(s, cur?.stage ?? ''), ready: seatReady(s) };
+    return { seat: s.seat, status, online: s.online, unsent: s.unsent ?? 0, device: s.device ?? null, totals, text: seatText(s, cur?.stage ?? ''), ready: seatReady(s), canFree: s.hasJudge !== undefined ? !!s.hasJudge : status !== 'EMPTY' };
   });
 
   const athletes = cur ? [...cur.athletes].sort((a, b) => (a.corner === 'RED' ? 1 : 0) - (b.corner === 'RED' ? 1 : 0)) : [];

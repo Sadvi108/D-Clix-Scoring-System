@@ -14,7 +14,7 @@ import { homeFor } from '@/live/routes';
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { confirm } from '@/ui/confirm';
-import { Button, Icon, RuleBadge, StatusPill, Txt, type IconName } from '@/ui/primitives';
+import { Button, Icon, StatusPill, Txt, type IconName } from '@/ui/primitives';
 
 export type ChiefTab = 'rings' | 'history' | 'rounds' | 'day';
 const TABS: { id: ChiefTab; label: string; icon: IconName; href: '/chief' | '/chief/history' | '/chief/rounds' | '/chief/day' }[] = [
@@ -81,7 +81,6 @@ function Frame({ tab, children }: { tab: ChiefTab; children: ReactNode }) {
           </Pressable>
           <Txt v="title" style={{ fontSize: wide ? 22 : 18 }}>{chief ? 'Chief referee' : 'Ring operator'}</Txt>
           {wide ? nav : <View style={{ flex: 1 }} />}
-          {wide ? <RuleBadge tone="draft" label="UAT" /> : null}
           <StatusPill status={link} compact={!wide} />
           <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Account and settings" hitSlop={6}
             style={({ pressed }) => [styles.avatar, { borderColor: c.controlBorder, backgroundColor: pressed ? c.surfaceRaised : c.surface }]}>

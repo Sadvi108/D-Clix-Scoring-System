@@ -51,7 +51,7 @@ test('results table: tags, cut, confirm button and footer', () => {
   assert.equal(v.title, 'Individual Male · Round R1');
   assert.equal(v.cut, 'Top 2 qualify (cut line)');
   assert.equal(v.partLabel, 'Acc');
-  assert.deepEqual(v.rows.map((r) => [r.rank, r.tag?.label ?? null, r.bold]), [['1', null, true], ['2', null, true], ['—', 'Not scored', false], ['—', 'No-show', false]]);
+  assert.deepEqual(v.rows.map((r) => [r.rank, r.tag?.label ?? null, r.bold]), [['1', 'Scored', true], ['2', 'Scored', true], ['—', 'Not scored', false], ['—', 'No-show', false]]);
   assert.equal(v.rows[1].tie, true);
   assert.deepEqual([v.showConfirm, v.canConfirm, v.footer?.text], [true, false, 'Not every athlete is scored yet.']);
   assert.equal(resultsView(results, 'OPERATOR').showConfirm, false);
@@ -113,4 +113,12 @@ test('portal Dec 2026: rounds grouped by state with medals; medal tags; history 
   assert.equal(canUndoOutcome({ ...g, kind: 'CUTOFF', outcome: 'NO_SHOW' }, 'CHIEF'), true);
   assert.equal(canUndoOutcome({ ...g, kind: 'CUTOFF', outcome: 'NO_SHOW' }, 'OPERATOR'), false);
   assert.equal(canUndoOutcome({ ...g, kind: 'PK', outcome: 'WITHDRAWN' }, 'CHIEF'), false);
+});
+
+test('results tags: stopped is a warning, a ranked scored row says Scored', () => {
+  const base = results.rows[0];
+  const row = (p: Partial<typeof base>) => resultsView({ ...results, rows: [{ ...base, medal: null, qualified: null, ...p }] }, 'CHIEF').rows[0].tag;
+  assert.deepEqual(row({ status: 'STOPPED' }), { label: 'Stopped (not finished)', tone: 'warn' });
+  assert.deepEqual(row({ status: 'OK', scored: true, rank: 3 }), { label: 'Scored', tone: 'ok' });
+  assert.deepEqual(row({ status: 'OK', scored: false, rank: null }), { label: 'Not scored', tone: 'warn' });
 });

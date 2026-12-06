@@ -116,7 +116,6 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
         </View>
         <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'center' }}>
           {pkLike ? <Button icon="swap" variant="secondary" label="Switch colours" accessibilityLabel="Switch blue and red sides" onPress={toggleSides} style={{ minHeight: 40, paddingHorizontal: 10 }} /> : null}
-          <RuleBadge tone="draft" label="UAT" />
         </View>
       </View>
 

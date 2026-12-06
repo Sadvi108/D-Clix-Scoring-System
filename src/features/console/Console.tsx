@@ -185,7 +185,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
   const clockButtons = gameId ? (
     <View style={styles.btnRow}>
       {act.start ? <Button label={act.start.label} icon="play" disabled={busy} onPress={() => (v.notReady.length
-        ? ask({ title: 'A referee is not ready', text: `Not ready: ${v.notReady.map((n) => `J${n}`).join(', ')} (not signed in or offline). Start anyway?`, okLabel: 'Start', go: () => void run('Start', () => api.start(gameId)) })
+        ? ask({ title: 'A judge is not ready', text: `Not ready: ${v.notReady.map((n) => `J${n}`).join(', ')} (not signed in or offline). Start anyway?`, okLabel: 'Start game', go: () => void run('Start', () => api.start(gameId)) })
         : void run('Start', () => api.start(gameId)))} /> : null}
       {v.stoppedNote ? <Txt v="overline" color="inkMuted">Stopped</Txt> : null}
       {act.pause ? <Button label={act.pause.label} icon="pause" variant="secondary" disabled={busy} onPress={() => run('Pause', () => api.pause(gameId))} /> : null}

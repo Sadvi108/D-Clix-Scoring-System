@@ -1,7 +1,8 @@
 // Feeds the judge screens from the live stores: ring state, sheet, local taps, outbox.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Corner } from '@/api/types';
-import { judgeLocal, loadSheet, outbox, outboxNotice, poller, retrySheet, sheetKey, sheets, useLive, useOutbox, useSession, useTexts } from '@/live';
+import { judgeLocal, loadSheet, outbox, outboxNotice, poller, retrySheet, sheetKey, sheets, texts, useLive, useOutbox, useSession, useTexts } from '@/live';
+import { confirm } from '@/ui/confirm';
 import { attemptKey, openCorners } from '@/live/judgeAthletes';
 import type { LocalCtx } from '@/live/judgeLocal';
 import { buildJudgeView } from '@/live/judgeView';
@@ -18,6 +19,7 @@ export function useJudgeLive(): JudgeModel {
   useStore(judgeLocal.store);
   const [now, setNow] = useState(() => Date.now());
   const [confirming, setConfirming] = useState(false);
+  const latest = useRef<JudgeModel | null>(null);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
@@ -73,7 +75,9 @@ export function useJudgeLive(): JudgeModel {
     sinceRecvMs: Math.max(0, now - live.stateAt),
   });
 
-  return makeModel({
+  // `latest` is only read after the judge answers the undo question, never while rendering.
+  // eslint-disable-next-line react-hooks/refs
+  const model = makeModel({
     view,
     sheet,
     local: judgeLocal,
@@ -87,5 +91,10 @@ export function useJudgeLive(): JudgeModel {
         .add({ ring: ctx.ring, gameId: ctx.gameId, formNo: ctx.formNo, scores: judgeLocal.payload(ctx), officialId: p.officialId })
         .then(() => poller.pollNow());
     },
+    ask: confirm,
+    t: texts.t,
+    latest: () => latest.current ?? model,
   });
+  useLayoutEffect(() => { latest.current = model; });
+  return model;
 }

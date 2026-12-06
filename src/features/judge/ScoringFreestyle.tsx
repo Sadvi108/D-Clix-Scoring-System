@@ -62,7 +62,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
     return (
       <DeductionPad side="solo" kind={kind} value={Math.abs(d.value)} count={chung.local.ded[d.code] ?? 0} height={padH}
         countLeft={wide && kind === 'major'} style={wide ? { width: Math.min(200, Math.round(width * 0.16)) } : { flex: 1 }}
-        disabled={locked} onTap={() => j.tap('chung', d.code)} onUndo={() => j.undo('chung', d.code)} undoDisabled={locked} />
+        disabled={locked} onTap={() => j.tap('chung', d.code)} onUndo={() => j.askUndo('chung', d.code)} undoDisabled={locked} />
     );
   };
 

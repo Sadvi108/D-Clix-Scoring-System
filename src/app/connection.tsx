@@ -73,7 +73,7 @@ export default function Connection() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right']}>
-      <MatchBar onHome={() => router.replace('/')} category="Device connection" roleLabel="This tablet" connection={pill} draft={false} compact={!wide} />
+      <MatchBar onHome={() => router.replace('/')} category="Device connection" roleLabel="This tablet" connection={pill} compact={!wide} />
       <KeypadCapture active={!editing} onKey={(k) => setLastKey({ key: keyName(k), text: describe(k) })} />
       <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: 1100, alignSelf: 'center', width: '100%' }]} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[4], alignItems: 'flex-start' }}>

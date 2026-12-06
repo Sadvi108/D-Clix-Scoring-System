@@ -55,8 +55,8 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
     const m = by(side);
     return (
       <View style={{ width: keyCol, gap }}>
-        {major ? <DeductionPad side={side} countLeft={side === R} kind="major" value={Math.abs(major.value)} count={m.local.ded[major.code] ?? 0} height={majorH} disabled={locked || !m.can[major.code]} onTap={() => j.tap(side, major.code)} onUndo={() => j.undo(side, major.code)} undoDisabled={locked || !!m.closed} /> : null}
-        {minor ? <DeductionPad side={side} countLeft={side === R} kind="minor" value={Math.abs(minor.value)} count={m.local.ded[minor.code] ?? 0} height={minorH} disabled={locked || !m.can[minor.code]} onTap={() => j.tap(side, minor.code)} onUndo={() => j.undo(side, minor.code)} undoDisabled={locked || !!m.closed} /> : null}
+        {major ? <DeductionPad side={side} countLeft={side === R} kind="major" value={Math.abs(major.value)} count={m.local.ded[major.code] ?? 0} height={majorH} disabled={locked || !m.can[major.code]} onTap={() => j.tap(side, major.code)} onUndo={() => j.askUndo(side, major.code)} undoDisabled={locked || !!m.closed} /> : null}
+        {minor ? <DeductionPad side={side} countLeft={side === R} kind="minor" value={Math.abs(minor.value)} count={m.local.ded[minor.code] ?? 0} height={minorH} disabled={locked || !m.can[minor.code]} onTap={() => j.tap(side, minor.code)} onUndo={() => j.askUndo(side, minor.code)} undoDisabled={locked || !!m.closed} /> : null}
       </View>
     );
   };

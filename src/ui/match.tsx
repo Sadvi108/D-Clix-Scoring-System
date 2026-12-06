@@ -5,10 +5,10 @@ import type { Athlete, Side } from '@/core/types';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { flag } from './flag';
-import { Icon, RuleBadge, StatusPill, Txt, f1, type PillStatus } from './primitives';
+import { Icon, StatusPill, Txt, f1, type PillStatus } from './primitives';
 
-export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, connection, draft = true, compact, onHome }: {
-  onHome?: () => void; matchNo?: string; ring?: string; category: string; round?: string; judgeNo?: number; roleLabel?: string; connection?: PillStatus; draft?: boolean; compact?: boolean;
+export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, connection, compact, onHome }: {
+  onHome?: () => void; matchNo?: string; ring?: string; category: string; round?: string; judgeNo?: number; roleLabel?: string; connection?: PillStatus; compact?: boolean;
 }) {
   const { c } = useTheme();
   // 'online' / 'sending' from a screen means "show this device's real link": Wired, Wi-Fi or Offline.
@@ -29,7 +29,6 @@ export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, c
       </View>
       <View style={[styles.center, compact && { flex: 1, minWidth: 0 }]}>
         <Txt v={compact ? 'label' : 'heading'} numberOfLines={1} style={{ flexShrink: 1 }}>{category}</Txt>
-        {draft ? <RuleBadge tone="draft" label={compact ? 'UAT' : 'Draft · UAT'} /> : null}
       </View>
       <View style={[styles.side, { justifyContent: 'flex-end' }, compact && { flex: 0 }]}>
         {round && !compact ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{round}</Txt> : null}

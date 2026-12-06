@@ -72,8 +72,8 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
       <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: twoCol ? 1200 : 720, alignSelf: 'center', width: '100%' }, twoCol && { flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }, short && { paddingVertical: space[3] }]}>
         <View style={{ gap: space[3], flex: twoCol ? 1 : undefined }}>
         <View style={styles.keys}>
-          {minor ? <DeductionPad side="solo" kind="minor" value={Math.abs(minor.value)} count={chung.local.ded[minor.code] ?? 0} height={keyH} style={{ flex: 1 }} disabled={locked || !chung.can[minor.code]} onTap={() => j.tap('chung', minor.code)} onUndo={() => j.undo('chung', minor.code)} undoDisabled={locked} /> : null}
-          {major ? <DeductionPad side="solo" kind="major" value={Math.abs(major.value)} count={chung.local.ded[major.code] ?? 0} height={keyH} style={{ flex: 1.2 }} disabled={locked || !chung.can[major.code]} onTap={() => j.tap('chung', major.code)} onUndo={() => j.undo('chung', major.code)} undoDisabled={locked} /> : null}
+          {minor ? <DeductionPad side="solo" kind="minor" value={Math.abs(minor.value)} count={chung.local.ded[minor.code] ?? 0} height={keyH} style={{ flex: 1 }} disabled={locked || !chung.can[minor.code]} onTap={() => j.tap('chung', minor.code)} onUndo={() => j.askUndo('chung', minor.code)} undoDisabled={locked} /> : null}
+          {major ? <DeductionPad side="solo" kind="major" value={Math.abs(major.value)} count={chung.local.ded[major.code] ?? 0} height={keyH} style={{ flex: 1.2 }} disabled={locked || !chung.can[major.code]} onTap={() => j.tap('chung', major.code)} onUndo={() => j.askUndo('chung', major.code)} undoDisabled={locked} /> : null}
         </View>
         <View style={styles.accRow}>
           <Txt v="caption" color="inkMuted" style={{ flex: 1 }}>Tap the round counter on a key to remove one of that deduction.</Txt>

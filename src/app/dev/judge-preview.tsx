@@ -14,6 +14,7 @@ import { cutoffCurrent, freestyleCurrent, freestyleSheet, pkCurrent, recognizedS
 import { createJudgeLocal, type LocalCtx } from '@/live/judgeLocal';
 import { buildJudgeView } from '@/live/judgeView';
 import { useStore } from '@/live/useStore';
+import { confirm } from '@/ui/confirm';
 import { Txt } from '@/ui/primitives';
 
 type Kind = 'pk' | 'cutoff' | 'freestyle' | 'none';
@@ -42,7 +43,7 @@ export default function JudgePreview() {
     local: (c: Corner) => (ctx ? local.get(ctx, c) : { ded: {}, items: {} }),
     queued: false, lastEvent: null, lastEventAt: 0, stateAt: 0, sinceRecvMs: 0,
   });
-  const j = makeModel({ view, sheet, local, ctx, confirming, setConfirming, onSend: () => setPhase('sent') });
+  const j = makeModel({ view, sheet, local, ctx, confirming, setConfirming, onSend: () => setPhase('sent'), ask: confirm });
 
   const screen = view.mode === 'pk' ? <ScoringPK j={j} /> : view.mode === 'freestyle' ? <ScoringFreestyle j={j} /> : view.mode === 'cutoff' ? <ScoringCutoff j={j} /> : <Standby j={j} />;
   const chip = (label: string, on: boolean, onPress: () => void) => (

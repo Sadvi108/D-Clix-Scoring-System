@@ -110,6 +110,8 @@ export interface SeatState {
   /** Seconds since the device was last heard (offline seats). */
   ageSec?: number | null;
   device?: string | null;
+  /** A judge holds this seat (portal Dec 2026); older servers leave it out. */
+  hasJudge?: boolean;
   draft?: FigureLine[];
   scores?: FigureLine[];
 }
