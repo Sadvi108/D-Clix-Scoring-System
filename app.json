@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "D-Clix Scoring System",
+    "name": "D-CLIX SportScore",
     "slug": "dclix-scoring-system",
     "version": "1.4.0",
     "orientation": "default",
@@ -37,7 +37,7 @@
       [
         "expo-screen-orientation",
         {
-          "initialOrientation": "DEFAULT"
+          "initialOrientation": "LANDSCAPE"
         }
       ],
       [
@@ -45,7 +45,7 @@
         {
           "backgroundColor": "#0b0e13",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 200
         }
       ],
       [

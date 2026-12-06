@@ -1,4 +1,4 @@
-// D-Clix Scoring System design tokens, ported 1:1 from the design system (tokens.json).
+// D-CLIX SportScore design tokens, ported 1:1 from the design system (tokens.json).
 // Arena = dark (judge devices, TV). Daylight = light (officials' consoles).
 
 export type ThemeName = 'arena' | 'daylight';

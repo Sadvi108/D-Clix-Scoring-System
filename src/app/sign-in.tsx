@@ -114,11 +114,11 @@ export default function SignIn() {
       <ScrollView contentContainerStyle={[styles.body, { paddingVertical: compact ? space[3] : roomy ? space[6] : space[4] }, compact && { paddingHorizontal: 84 }]} keyboardShouldPersistTaps="handled">
         <View style={{ width: padW, gap: compact ? space[3] : roomy ? space[5] : space[4], alignItems: 'center' }}>
           <View style={{ alignItems: 'center', gap: 6 }}>
-            {/* Official D-Clix logo (round, with its own orange ring). */}
+            {/* D-CLIX SportScore logo (round, with its own orange ring). */}
             <View style={[styles.logo, !roomy && { width: compact ? 80 : 104, height: compact ? 80 : 104, borderRadius: compact ? 40 : 52 }]}>
-              <Image source={require('../../assets/dclix-logo.png')} style={styles.logoImg} resizeMode="contain" accessibilityLabel="D-Clix, sports technology platform" />
+              <Image source={require('../../assets/dclix-logo.png')} style={styles.logoImg} resizeMode="contain" accessibilityLabel="D-CLIX SportScore" />
             </View>
-            <Txt style={{ fontFamily: fonts.sansBold, fontSize: compact ? 24 : 30, lineHeight: compact ? 30 : 38, color: N.ink, textAlign: 'center' }}>{t('app_title', 'D-Clix Scoring System')}</Txt>
+            <Txt style={{ fontFamily: fonts.sansBold, fontSize: compact ? 24 : 30, lineHeight: compact ? 30 : 38, color: N.ink, textAlign: 'center' }}>D-CLIX SportScore</Txt>
             <Txt style={{ fontSize: 17, color: N.muted, textAlign: 'center' }}>{t('signin_hint', 'Enter your 6-digit PIN')}</Txt>
           </View>
 

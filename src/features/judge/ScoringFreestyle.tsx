@@ -25,8 +25,9 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   const router = useRouter();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 700;
+  const short = width > height && height < 520; // phone in landscape
   const [grid, setGrid] = useState<number | null>(null); // page to open: 0 Technical, 1 Presentation
   const v = j.view;
   const chung = v.chung;
@@ -42,7 +43,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   const presPts = cl?.ok ? cl.presSum : null;
   const ded = cl?.ded ?? 0;
   const total = cl?.ok ? cl.tot : null;
-  const padH = wide ? 180 : 120;
+  const padH = short ? 130 : wide ? 180 : 120;
 
   const send = j.pressSend;
 
@@ -60,7 +61,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
     if (!d) return null;
     return (
       <DeductionPad side="solo" kind={kind} value={Math.abs(d.value)} count={chung.local.ded[d.code] ?? 0} height={padH}
-        countLeft={kind === 'minor'} style={wide ? { width: Math.min(200, Math.round(width * 0.16)) } : { flex: 1 }}
+        countLeft={wide && kind === 'major'} style={wide ? { width: Math.min(200, Math.round(width * 0.16)) } : { flex: 1 }}
         disabled={locked} onTap={() => j.tap('chung', d.code)} onUndo={() => j.undo('chung', d.code)} undoDisabled={locked} />
     );
   };
@@ -92,7 +93,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right']}>
       <KeypadCapture onAction={onKeypad} active={grid == null && !j.confirming} />
-      <MatchBar onHome={() => router.push('/ring-status')} compact={!wide} matchNo={v.gameNo} ring={wide ? `Ring ${v.ring}` : undefined} category={v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
+      <MatchBar onHome={() => router.push('/ring-status')} compact={!wide || short} matchNo={v.gameNo} ring={wide ? `Ring ${v.ring}` : undefined} category={v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
       {notice ? <LockBanner icon={notice.icon} text={notice.text} /> : null}
       <View style={[styles.who, { backgroundColor: c.chungSoft }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -114,13 +115,13 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
       <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}>
         {wide ? (
           <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
-            {pad('major')}
-            {items2}
             {pad('minor')}
+            {items2}
+            {pad('major')}
           </View>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', gap: 10 }}>{pad('major')}{pad('minor')}</View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>{pad('minor')}{pad('major')}</View>
             {items2}
           </>
         )}
@@ -130,7 +131,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
       </ScrollView>
 
       {v.sendError && sendState === 'failed' ? (
-        <Txt v="caption" color="alertText" style={{ textAlign: 'center', paddingHorizontal: space[4], paddingVertical: 6 }}>Not sent: {v.sendError}</Txt>
+        <Txt v="caption" color="alertText" style={{ textAlign: 'center', paddingHorizontal: space[4], paddingVertical: 6 }}>Not submitted: {v.sendError}</Txt>
       ) : null}
       <View style={[styles.foot, { borderTopColor: c.hairline, paddingBottom: insets.bottom + space[3] }, wide && { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space[6] }]}>
         <ScoreSummary accuracy={techPts} presentation={presPts} deduction={ded} labels={[secA.label, secB.label]} compact />

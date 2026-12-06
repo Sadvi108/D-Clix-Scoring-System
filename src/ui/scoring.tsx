@@ -138,12 +138,12 @@ export function ScoreSummary({ accuracy, presentation, deduction, compact, align
 
 export type SendState = 'incomplete' | 'ready' | 'confirm' | 'sending' | 'sent' | 'failed' | 'paused' | 'waiting';
 const SEND: Record<SendState, { label: string; icon: IconName; off?: boolean }> = {
-  incomplete: { label: 'Score every item to send', icon: 'pencil', off: true },
-  ready: { label: 'Send', icon: 'send' },
+  incomplete: { label: 'Score every item to submit', icon: 'pencil', off: true },
+  ready: { label: 'Submit', icon: 'send' },
   confirm: { label: 'Tap again to confirm', icon: 'check' },
-  sending: { label: 'Sending…', icon: 'refresh', off: true },
-  sent: { label: 'Sent · locked', icon: 'lock', off: true },
-  failed: { label: 'Not sent — tap to retry', icon: 'alert' },
+  sending: { label: 'Submitting…', icon: 'refresh', off: true },
+  sent: { label: 'Submitted · locked', icon: 'lock', off: true },
+  failed: { label: 'Not submitted — tap to retry', icon: 'alert' },
   paused: { label: 'Paused · scoring locked', icon: 'pause', off: true },
   waiting: { label: 'Waiting for the operator', icon: 'clock', off: true },
 };

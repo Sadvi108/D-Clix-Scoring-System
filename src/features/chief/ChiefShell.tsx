@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLinkPill } from '@/device/network';
-import { toggleSides, usePkSides } from '@/features/judge/sideLayout';
+import { OrientationPicker, SidesButton } from '@/ui/DevicePrefs';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { session, texts, useLive, useSession, useTexts } from '@/live';
 import { homeFor } from '@/live/routes';
@@ -101,7 +101,6 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
   const { c } = useTheme();
   const p = useSession().profile;
   const tx = useTexts();
-  const { swapped } = usePkSides();
   const row = (label: string, right: ReactNode, sub?: string) => (
     <View style={[styles.row, { borderBottomColor: c.hairline }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -130,7 +129,8 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
               <Txt v="caption" color="inkMuted">Chief referee · {p?.ring ? `Ring ${p.ring}` : 'no ring open'}</Txt>
             </View>
           </View>
-          {row('Swap sides', <Button label={swapped ? 'Hong left' : 'Chung left'} icon="swap" variant="secondary" onPress={toggleSides} />, 'PK layout on this device')}
+          {row('PK colours', <SidesButton />, 'Which colour is on the left of this screen')}
+          {row('Screen direction', <OrientationPicker />, 'Landscape by default')}
           {tx.languages.length >= 2 ? row('Language', (
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: 230 }}>
               {tx.languages.map((l) => {

@@ -9,6 +9,7 @@ import { useLinkPill } from '@/device/network';
 import { useSession } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
+import { DevicePrefs } from '@/ui/DevicePrefs';
 import { Button, Icon, RuleBadge, StatusPill, Txt, type IconName } from '@/ui/primitives';
 
 const TOOLS: { href: Href; icon: IconName; title: string; who: string; tag?: string }[] = [
@@ -34,7 +35,7 @@ export default function Menu() {
         <View style={styles.head}>
           <Button label="‹  Back" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           <View style={{ flex: 1 }}>
-            <Txt v="title" style={{ fontSize: 26 }}>D-Clix Scoring System</Txt>
+            <Txt v="title" style={{ fontSize: 26 }}>D-CLIX SportScore</Txt>
             <Txt v="caption" color="inkMuted">{p ? `Signed in: ${p.name} · ${p.role}${p.ring ? ` · Ring ${p.ring}` : ''}` : 'Not signed in'}</Txt>
           </View>
           <RuleBadge tone="draft" label="UAT" />
@@ -52,6 +53,7 @@ export default function Menu() {
             <Icon name="chevron" size={18} color={c.inkMuted} />
           </Pressable>
         ))}
+        <DevicePrefs />
       </ScrollView>
     </SafeAreaView>
   );

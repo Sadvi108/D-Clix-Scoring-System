@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
+import { DevicePrefs } from '@/ui/DevicePrefs';
 import { session, texts, useLive, useOutbox, useRingNeeded, useSession } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
@@ -66,6 +67,8 @@ export default function RingStatus() {
         <Txt v="caption" color={live.conn ? 'inkMuted' : 'alertText'}>
           {live.conn ? t('hb_online', 'Online') : t('offline_banner_staff', 'Offline')} · {t('last_sync', 'Last sync')} {hms(live.lastSync)}
         </Txt>
+
+        <DevicePrefs />
 
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline }]}>
           <Txt v="overline" color="inkMuted">Signed in</Txt>

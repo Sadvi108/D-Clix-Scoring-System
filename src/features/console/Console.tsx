@@ -10,6 +10,7 @@ import { api } from '@/live';
 import type { ConsoleView } from '@/live/consoleView';
 import type { HeldRow, NextRow } from '@/live/queueView';
 import { usePkSides } from '@/features/judge/sideLayout';
+import { SidesButton } from '@/ui/DevicePrefs';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { Notice } from '@/ui/console';
@@ -357,6 +358,7 @@ function BoutPanel({ v, wide, tags, children }: { v: ConsoleView; wide: boolean;
           <Txt v="overline">{v.formName ? `${v.formName} · ` : ''}F{v.formNo}/{v.formCount}</Txt>
           {tags.length ? <Txt v="overline" color="goldText">{tags.join(' · ')}</Txt> : null}
           {children}
+          {pk ? <SidesButton compact={!wide} /> : null}
         </View>
         {pk ? plate(right, true) : <View style={{ flex: 1 }} />}
       </View>

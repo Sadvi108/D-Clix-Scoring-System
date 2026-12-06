@@ -1,4 +1,4 @@
-# D-Clix Scoring System (mobile app)
+# D-CLIX SportScore (mobile app)
 
 Electronic scoring for Taekwondo Poomsae: judges score on phones or tablets, the ring
 operator runs the mat, the chief referee releases results, and the scoreboard shows them.
@@ -68,7 +68,7 @@ src/
   sports/poomsae/      Rule profiles, pure scoring engine (integer tenths, trims) and ranking rules
   data/                ScoringApi contract, mock backend, HTTP skeleton, useScoring() hook
   features/            Screen bodies (judge, officials)
-  ui/                  Design-system components (D-Clix Scoring System tokens)
+  ui/                  Design-system components (D-CLIX SportScore tokens)
   theme/               Tokens (Arena dark / Daylight light), fonts, type scale
 docs/API_CONTRACT.md   What the backend must provide
 docs/PHASES_DESIGN.md  Design for phases 1–3 and 5–7 (data model, API, trade-offs)
@@ -82,7 +82,7 @@ first module, not a special case.
 
 ## Design
 
-Screens follow the D-Clix Scoring System design system ("Hanji & Ink"): Arena (dark) for judges
+Screens follow the D-CLIX SportScore design system ("Hanji & Ink"): Arena (dark) for judges
 and the scoreboard, Daylight (light) for officials' consoles; Saira Condensed for numerals,
 IBM Plex Sans for text.
 

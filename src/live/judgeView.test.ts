@@ -70,7 +70,7 @@ test('locked when not open, sent or queued; notices explain why', () => {
   assert.equal(sent.notice?.icon, 'check');
   const queued = buildJudgeView(input(pkCurrent, { queued: true, conn: false }));
   assert.equal(queued.locked, true);
-  assert.equal(queued.notice?.text, 'Saved on this tablet · it will be sent when the connection is back.');
+  assert.equal(queued.notice?.text, 'Saved on this tablet · it will be submitted when the connection is back.');
   assert.equal(buildJudgeView(input(pkCurrent, { conn: false })).notice?.text, 'Offline · your taps are kept on this tablet.');
 });
 

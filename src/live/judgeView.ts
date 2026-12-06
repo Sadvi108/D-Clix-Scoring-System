@@ -117,8 +117,8 @@ export function buildJudgeView(i: JudgeViewInput): JudgeView {
   let notice: JudgeNotice | null = null;
   if (cur) {
     if (mode === 'other') notice = { icon: 'alert', text: `Game ${cur.gameNo} is scored by another method.` };
-    else if (sent) notice = { icon: 'check', text: 'Sent. Waiting for the other referees and the operator.' };
-    else if (i.queued) notice = { icon: 'clock', text: i.conn ? 'Sending your score…' : 'Saved on this tablet · it will be sent when the connection is back.' };
+    else if (sent) notice = { icon: 'check', text: 'Submitted. Waiting for the other referees and the operator.' };
+    else if (i.queued) notice = { icon: 'clock', text: i.conn ? 'Submitting your score…' : 'Saved on this tablet · it will be submitted when the connection is back.' };
     else if (!i.conn) notice = { icon: 'alert', text: 'Offline · your taps are kept on this tablet.' };
     else if (serverLocked) notice = { icon: 'pause', text: 'Scoring is locked for this form.' };
     else if (paused) notice = { icon: 'pause', text: 'Paused by the operator. Scoring is locked.' };

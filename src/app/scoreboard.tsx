@@ -115,7 +115,7 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
           <Txt v="caption" color="inkMuted" numberOfLines={1}>{[h.round, h.category ? h.tournament : null].filter(Boolean).join(' · ')}</Txt>
         </View>
         <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'center' }}>
-          {pkLike ? <Button icon="swap" variant="secondary" accessibilityLabel="Swap Chung and Hong sides" onPress={toggleSides} style={{ minHeight: 40, paddingHorizontal: 10 }} /> : null}
+          {pkLike ? <Button icon="swap" variant="secondary" label="Switch colours" accessibilityLabel="Switch blue and red sides" onPress={toggleSides} style={{ minHeight: 40, paddingHorizontal: 10 }} /> : null}
           <RuleBadge tone="draft" label="UAT" />
         </View>
       </View>

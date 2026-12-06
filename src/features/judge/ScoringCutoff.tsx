@@ -20,9 +20,11 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
   const router = useRouter();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 700;
-  const twoCol = width >= 900; // tablet landscape: keys on the left, presentation on the right
+  const short = width > height && height < 520; // phone in landscape
+  const twoCol = width >= 900 || (width > height && width >= 640); // landscape: keys on the left, presentation on the right
+  const keyH = short ? 140 : twoCol ? 260 : wide ? 200 : 168;
   const [grid, setGrid] = useState(false);
   const v = j.view;
   const chung = v.chung;
@@ -49,7 +51,7 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right']}>
       <KeypadCapture onAction={onKeypad} active={!grid && !j.confirming} />
-      <MatchBar onHome={() => router.push('/ring-status')} compact={!wide} matchNo={v.gameNo} ring={wide ? `Ring ${v.ring}` : undefined} category={wide ? v.category : v.category.replace(' · Cut-off', '')} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
+      <MatchBar onHome={() => router.push('/ring-status')} compact={!wide || short} matchNo={v.gameNo} ring={wide ? `Ring ${v.ring}` : undefined} category={wide ? v.category : v.category.replace(' · Cut-off', '')} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
       {notice ? <LockBanner icon={notice.icon} text={notice.text} /> : null}
       <View style={[styles.who, { backgroundColor: c.chungSoft }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -67,11 +69,11 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: twoCol ? 1200 : 720, alignSelf: 'center', width: '100%' }, twoCol && { flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }]} scrollEnabled={twoCol}>
+      <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: twoCol ? 1200 : 720, alignSelf: 'center', width: '100%' }, twoCol && { flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }, short && { paddingVertical: space[3] }]}>
         <View style={{ gap: space[3], flex: twoCol ? 1 : undefined }}>
         <View style={styles.keys}>
-          {major ? <DeductionPad side="solo" kind="major" value={Math.abs(major.value)} count={chung.local.ded[major.code] ?? 0} height={twoCol ? 260 : wide ? 200 : 168} style={{ flex: 1.2 }} disabled={locked || !chung.can[major.code]} onTap={() => j.tap('chung', major.code)} onUndo={() => j.undo('chung', major.code)} undoDisabled={locked} /> : null}
-          {minor ? <DeductionPad side="solo" kind="minor" value={Math.abs(minor.value)} count={chung.local.ded[minor.code] ?? 0} height={twoCol ? 260 : wide ? 200 : 168} style={{ flex: 1 }} disabled={locked || !chung.can[minor.code]} onTap={() => j.tap('chung', minor.code)} onUndo={() => j.undo('chung', minor.code)} undoDisabled={locked} /> : null}
+          {minor ? <DeductionPad side="solo" kind="minor" value={Math.abs(minor.value)} count={chung.local.ded[minor.code] ?? 0} height={keyH} style={{ flex: 1 }} disabled={locked || !chung.can[minor.code]} onTap={() => j.tap('chung', minor.code)} onUndo={() => j.undo('chung', minor.code)} undoDisabled={locked} /> : null}
+          {major ? <DeductionPad side="solo" kind="major" value={Math.abs(major.value)} count={chung.local.ded[major.code] ?? 0} height={keyH} style={{ flex: 1.2 }} disabled={locked || !chung.can[major.code]} onTap={() => j.tap('chung', major.code)} onUndo={() => j.undo('chung', major.code)} undoDisabled={locked} /> : null}
         </View>
         <View style={styles.accRow}>
           <Txt v="caption" color="inkMuted" style={{ flex: 1 }}>Tap the round counter on a key to remove one of that deduction.</Txt>
@@ -98,14 +100,14 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
       </ScrollView>
 
       {v.sendError && sendState === 'failed' ? (
-        <Txt v="caption" color="alertText" style={{ textAlign: 'center', paddingHorizontal: space[4], paddingVertical: 6 }}>Not sent: {v.sendError}</Txt>
+        <Txt v="caption" color="alertText" style={{ textAlign: 'center', paddingHorizontal: space[4], paddingVertical: 6 }}>Not submitted: {v.sendError}</Txt>
       ) : null}
-      <View style={[styles.foot, { borderTopColor: c.hairline, paddingBottom: insets.bottom + space[3] }, wide && { alignItems: 'center' }]}>
+      <View style={[styles.foot, { borderTopColor: c.hairline, paddingBottom: insets.bottom + space[3] }, wide && { alignItems: 'center' }, short && { flexDirection: 'row', justifyContent: 'space-between', paddingTop: space[2], paddingBottom: insets.bottom + space[2] }]}>
         <ScoreSummary accuracy={accuracy} presentation={presentation} compact />
         {sendState === 'sent' ? (
           <SendButton state="sent" compact detail={receiptTime(v.receiptAt)} style={wide ? { minWidth: 360 } : null} />
         ) : (
-          <SendButton compact state={sendState} label={sendState === 'ready' ? `Send Form ${v.formNo}` : undefined} detail={total != null ? f1(total) : null} onPress={send} style={wide ? { minWidth: 360 } : null} />
+          <SendButton compact state={sendState} label={sendState === 'ready' ? `Submit Form ${v.formNo}` : undefined} detail={total != null ? f1(total) : null} onPress={send} style={wide ? { minWidth: 360 } : null} />
         )}
       </View>
 

@@ -1,4 +1,5 @@
-// Per-device settings saved on the tablet: scoring server address and USB keypad on/off.
+// Per-device settings saved on the tablet: scoring server address, USB keypad on/off, screen direction
+// and the PK colour sides.
 // Kept apart from the scoring snapshot because they belong to this device, not to the ring.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
@@ -8,10 +9,16 @@ export type DeviceSettings = {
   serverUrl: string;
   /** Listen for a USB (or Bluetooth) keypad on the judge screens. */
   keypad: boolean;
+  /** Screen direction for this device: landscape (default), portrait or follow the device. PK scoring is always landscape. */
+  orientation: OrientationPref;
+  /** PK: Hong (red) on the left of this screen instead of Chung (blue). */
+  pkSwap: boolean;
 };
 
+export type OrientationPref = 'landscape' | 'portrait' | 'auto';
+
 const KEY = 'dclix.device.v1';
-let state: DeviceSettings = { serverUrl: process.env.EXPO_PUBLIC_API_URL ?? '', keypad: false };
+let state: DeviceSettings = { serverUrl: process.env.EXPO_PUBLIC_API_URL ?? '', keypad: false, orientation: 'landscape', pkSwap: false };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 

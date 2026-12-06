@@ -16,7 +16,7 @@ export function BoardBodyView({ body, ring, swap }: { body: BoardBody; ring: str
     case 'none':
       return (
         <View style={styles.center}>
-          <Txt v="scoreHero" style={{ fontSize: big ? 64 : 40, lineHeight: big ? 68 : 44, textAlign: 'center' }}>D-Clix Scoring System</Txt>
+          <Txt v="scoreHero" style={{ fontSize: big ? 64 : 40, lineHeight: big ? 68 : 44, textAlign: 'center' }}>D-CLIX SportScore</Txt>
           <Txt v="heading" color="inkMuted">Ring {ring} · waiting for the next game</Txt>
         </View>
       );

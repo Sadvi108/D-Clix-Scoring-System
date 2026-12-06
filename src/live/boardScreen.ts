@@ -36,6 +36,9 @@ export interface BoardScreen {
 export const HOLD = { form: 15000, game: 25000, rank: 15000 };
 const MODE: Record<string, string> = { AUTO: 'Auto', CALLUP: 'Call-up', LIVECLOCK: 'Live clock', RESULT: 'Result' };
 const OUT_WORD: Record<string, string> = { WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show', DISQUALIFIED: 'Disqualified' };
+/** PK: blue (Chung) first = left, red (Hong) second = right, whatever order the feed sends. */
+export const blueFirst = <T extends { corner?: Corner | null }>(xs: T[]) => [...xs].sort((a, b) => rank(a.corner) - rank(b.corner));
+const rank = (c?: Corner | null) => (c === 'BLUE' ? 0 : c === 'RED' ? 1 : 2);
 const cornerLabel = (c?: Corner) => (c === 'BLUE' ? 'Chung' : c === 'RED' ? 'Hong' : '');
 const f2 = (x: number | null) => (x == null ? '--' : x.toFixed(2));
 
@@ -93,7 +96,7 @@ function liveClock(cur: DisplayGame, sinceMs: number): { time: string; over: boo
 }
 
 function sides(cur: DisplayGame, swap: boolean): BoardSide[] {
-  const list = [...(cur.athletes ?? [])];
+  const list = blueFirst(cur.athletes ?? []);
   if (list.length > 1 && swap) list.reverse();
   return list.map((a) => {
     const sc = cur.kind === 'PK' ? pkScore(cur, a.corner) : null;
@@ -120,7 +123,7 @@ function liveBody(f: DisplayFeed, cur: DisplayGame, sinceMs: number, fixed?: { s
 
 function pkBoards(cur: DisplayGame, sinceMs: number, mode: string): BoardBody {
   const lf = cur.scores![cur.scores!.length - 1];
-  const order = [...(cur.athletes ?? [])].sort((x) => (x.corner === 'BLUE' ? -1 : 1));
+  const order = blueFirst(cur.athletes ?? []);
   const cards = order.flatMap((a) => {
     const sa = lf.athletes.find((z) => z.corner === a.corner);
     return sa ? [boardCard(a.corner, a.name, a.team ?? '', sa.judges, cur.winner === a.corner, lf.free)] : [];
@@ -156,7 +159,7 @@ function pkResult(r: DisplayResult): BoardBody {
 function otherResult(r: DisplayResult): BoardBody {
   return {
     kind: 'other',
-    sides: (r.athletes ?? []).map((x) => {
+    sides: blueFirst(r.athletes ?? []).map((x) => {
       const win = r.winner ? r.winner === x.corner : x.rank === 1;
       const show = (x.final ?? x.total) != null && r.kind !== 'PK';
       return { corner: x.corner, cornerLabel: win ? 'WINNER' : cornerLabel(x.corner), name: x.name, team: x.team ?? '', avg: show ? (x.final ?? x.total)! : null, detail: null, win, lose: !!r.winner && !win };
@@ -225,7 +228,7 @@ function formResult(cur: DisplayGame, sinceMs: number): BoardBody {
   const r = cur.released as DisplayFormScores;
   const one = r.athletes.length === 1 ? r.athletes[0] : null;
   const left = breakLeft(cur, sinceMs);
-  const cards = [...r.athletes].sort((x) => (x.corner === 'BLUE' ? -1 : 1)).map((a) =>
+  const cards = blueFirst(r.athletes).map((a) =>
     boardCard(a.corner ?? 'SOLO', one ? `Form ${r.formNo}` : a.name, a.penalty ? `Penalty -${a.penalty}` : one ? '' : a.team ?? '', a.judges, false, r.free));
   const nextName = formName(cur, cur.formNo);
   return {

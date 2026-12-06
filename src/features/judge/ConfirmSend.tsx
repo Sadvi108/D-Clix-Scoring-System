@@ -18,7 +18,7 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
   const [first, second] = j.sheet.sections;
   const keys = first.keys ?? [];
   return (
-    <CenterSheet title="Send your score?" subtitle={`Game ${v.gameNo} · ${v.formName}${v.formCount > 1 ? ` · Form ${v.formNo} of ${v.formCount}` : ''}`} onClose={j.cancelSend} width={pk ? 620 : 460}>
+    <CenterSheet title="Submit your score?" subtitle={`Game ${v.gameNo} · ${v.formName}${v.formCount > 1 ? ` · Form ${v.formNo} of ${v.formCount}` : ''}`} onClose={j.cancelSend} width={pk ? 620 : 460}>
       <KeypadCapture onAction={(a) => { if (a.kind === 'send') j.confirmSend(); else if (a.kind === 'cancel') j.cancelSend(); }} />
       <View style={{ flexDirection: 'row', gap: space[3] }}>
         {sides.map((sd) => {
@@ -43,7 +43,7 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
       <Txt v="caption" color="inkMuted">You cannot change the score after sending. Only the chief referee can reopen it.</Txt>
       <View style={{ flexDirection: 'row', gap: space[3], justifyContent: 'flex-end' }}>
         <Button label="Back" variant="secondary" onPress={j.cancelSend} />
-        <Button label="Send" icon="send" onPress={j.confirmSend} style={{ minWidth: 160 }} />
+        <Button label="Submit" icon="send" onPress={j.confirmSend} style={{ minWidth: 160 }} />
       </View>
     </CenterSheet>
   );

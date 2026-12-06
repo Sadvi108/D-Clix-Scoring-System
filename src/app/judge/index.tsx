@@ -1,10 +1,9 @@
 // The judge's screen. The server decides what shows: standby when the ring has no game, else the
-// PK (landscape), Cut-off or Freestyle scoring screen, locked until the operator starts the form.
+// PK (always landscape), Cut-off or Freestyle scoring screen, locked until the operator starts the form.
 import { Redirect } from 'expo-router';
-import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { ActivityIndicator, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { ScoringCutoff } from '@/features/judge/ScoringCutoff';
 import { ScoringFreestyle } from '@/features/judge/ScoringFreestyle';
 import { ScoringPK } from '@/features/judge/ScoringPK';
@@ -18,15 +17,9 @@ export default function JudgeHome() {
   const sess = useSession();
   const need = useRingNeeded();
   const j = useJudgeLive();
-  const { width, height } = useWindowDimensions();
-  const phone = Math.min(width, height) < 600;
   const mode = j.view.mode;
-
-  useEffect(() => {
-    const lock = mode === 'pk' ? ScreenOrientation.OrientationLock.LANDSCAPE : phone ? ScreenOrientation.OrientationLock.PORTRAIT_UP : null;
-    (lock == null ? ScreenOrientation.unlockAsync() : ScreenOrientation.lockAsync(lock)).catch(() => {});
-    return () => { ScreenOrientation.unlockAsync().catch(() => {}); };
-  }, [mode, phone]);
+  // PK needs the width: always landscape. Other screens follow the device setting (landscape by default).
+  useFreeOrientation(mode === 'pk' ? 'landscape' : null);
 
   const spinner = (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palettes.arena.ground }}>
