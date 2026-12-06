@@ -24,7 +24,7 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
   const wide = width >= 700;
   const short = width > height && height < 520; // phone in landscape
   const twoCol = width >= 900 || (width > height && width >= 640); // landscape: keys on the left, presentation on the right
-  const keyH = short ? 140 : twoCol ? 260 : wide ? 200 : 168;
+  const keyH = short ? 116 : twoCol ? 260 : wide ? 200 : 168;
   const [grid, setGrid] = useState(false);
   const v = j.view;
   const chung = v.chung;
@@ -53,18 +53,18 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
       <KeypadCapture onAction={onKeypad} active={!grid && !j.confirming} />
       <MatchBar onHome={() => router.push('/ring-status')} compact={!wide || short} matchNo={v.gameNo} ring={wide ? `Ring ${v.ring}` : undefined} category={wide ? v.category : v.category.replace(' · Cut-off', '')} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
       {notice ? <LockBanner icon={notice.icon} text={notice.text} /> : null}
-      <View style={[styles.who, { backgroundColor: c.chungSoft }]}>
+      <View style={[styles.who, { backgroundColor: c.chungSoft }, short && { paddingVertical: 6 }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
             <View style={[styles.tag, { backgroundColor: c.chung }]}><Txt v="overline" color="#ffffff" style={{ fontSize: 10 }}>{chung.athlete.entryId}</Txt></View>
             {flag(chung.athlete.nat) ? <Txt style={{ fontSize: 20, lineHeight: 24 }}>{flag(chung.athlete.nat)}</Txt> : null}
             <Txt v="overline" color="inkMuted">{chung.athlete.nat}</Txt>
           </View>
-          <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: wide ? 22 : 17 }}>{chung.athlete.name}</Txt>
+          <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: short ? 16 : wide ? 22 : 17 }}>{chung.athlete.name}</Txt>
           {chung.athlete.members?.length ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{chung.athlete.members.join(' · ')}</Txt> : null}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: 34, lineHeight: 34 }}>{v.clock.text}</Txt>
+          <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: short ? 26 : 34, lineHeight: short ? 26 : 34 }}>{v.clock.text}</Txt>
           <Txt v="overline" color="inkMuted" style={{ fontSize: 10 }}>{v.formName} · F{v.formNo}/{v.formCount}</Txt>
         </View>
       </View>
@@ -84,7 +84,7 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
         </View>
         </View>
         <View style={{ gap: space[3], flex: twoCol ? 1 : undefined, paddingTop: twoCol ? space[2] : 0 }}>
-          {twoCol ? <Txt v="overline" color="inkMuted">Presentation · tap a score to open the number grid</Txt> : null}
+          {twoCol && !short ? <Txt v="overline" color="inkMuted">Presentation · tap a score to open the number grid</Txt> : null}
         {items.map((it) => (
           <View key={it.code} style={styles.crit}>
             <View style={{ flex: 1, minWidth: 0 }}>

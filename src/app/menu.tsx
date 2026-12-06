@@ -35,7 +35,7 @@ export default function Menu() {
         <View style={styles.head}>
           <Button label="‹  Back" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           <View style={{ flex: 1 }}>
-            <Txt v="title" style={{ fontSize: 26 }}>D-CLIX SportScore</Txt>
+            <Txt v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: 26 }}>D-CLIX SportScore</Txt>
             <Txt v="caption" color="inkMuted">{p ? `Signed in: ${p.name} · ${p.role}${p.ring ? ` · Ring ${p.ring}` : ''}` : 'Not signed in'}</Txt>
           </View>
           <RuleBadge tone="draft" label="UAT" />

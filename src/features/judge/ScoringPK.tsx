@@ -46,8 +46,10 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
 
   const keyCol = compact ? Math.max(118, Math.round(width * 0.15)) : Math.min(200, Math.round(width * 0.18));
   const gap = compact ? 10 : 14;
-  const majorH = Math.max(80, Math.round((bodyH - gap - 12) * 0.58));
-  const minorH = Math.max(60, Math.round((bodyH - gap - 12) * 0.42));
+  // Phones: equal halves so the smaller key still fits its counter and value.
+  const split = compact ? 0.5 : 0.58;
+  const majorH = Math.max(80, Math.round((bodyH - gap - 12) * split));
+  const minorH = Math.max(60, Math.round((bodyH - gap - 12) * (1 - split)));
 
   const keys = (side: Side) => {
     const m = by(side);

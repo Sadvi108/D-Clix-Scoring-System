@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeContext';
 import { fonts, radius, space } from '@/theme/tokens';
@@ -18,9 +19,19 @@ export function DeductionPad({ side, kind, value, count, disabled, onTap, onUndo
   const fill = side === 'hong' ? c.hong : c.chung;
   const lip = side === 'hong' ? c.hongDeep : c.chungDeep;
   const fg = '#ffffff';
-  const big = Math.min(64, Math.round(height * (kind === 'major' ? 0.36 : 0.42)));
+  // On a narrow key (phone landscape, PK columns) the round counter would cover the label and value:
+  // keep its corner free and fit the value in the space below it.
+  const [w, setW] = useState(0);
+  const small = height < 120;
+  const ring = onUndo ? (small ? 40 : 50) : small ? 24 : 32;
+  const narrow = w > 0 && w < 300;
+  const padTop = narrow ? (small ? 6 : 10) + ring : 0;
+  // Too little room under the counter: drop the word (the value says it) and let the value use the space.
+  const noLabel = narrow && height - padTop < 64;
+  const room = height - padTop - (noLabel ? 10 : 24);
+  const big = Math.max(22, Math.min(64, Math.round(height * (kind === 'major' ? 0.36 : 0.42)), narrow ? Math.round(room * 0.9) : 64));
   return (
-    <View style={[{ height: height + 6 }, style]}>
+    <View style={[{ height: height + 6 }, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <View style={[StyleSheet.absoluteFill, { top: 6, borderRadius: radius.lg, backgroundColor: lip }]} />
       <Pressable
         accessibilityRole="button"
@@ -33,9 +44,10 @@ export function DeductionPad({ side, kind, value, count, disabled, onTap, onUndo
         style={({ pressed }) => [
           styles.key,
           { height, backgroundColor: fill, opacity: disabled ? 0.4 : 1, transform: [{ translateY: pressed && !disabled ? 5 : 0 }] },
+          narrow && { paddingTop: padTop },
         ]}
       >
-        <Txt v="overline" color={fg} style={{ letterSpacing: 2 }}>{kind === 'major' ? 'Major' : 'Minor'}</Txt>
+        {noLabel ? null : <Txt v="overline" color={fg} style={{ letterSpacing: 2 }}>{kind === 'major' ? 'Major' : 'Minor'}</Txt>}
         <Txt v="scoreHero" color={fg} style={{ fontSize: big, lineHeight: big }}>{'−' + value.toFixed(1)}</Txt>
         {onUndo ? null : (
           <View style={[styles.count, (countLeft ?? side === 'hong') ? { left: 8 } : { right: 8 }, { backgroundColor: c.ground }, height < 120 && { top: 6, minWidth: 24, height: 24 }]}>
@@ -44,8 +56,7 @@ export function DeductionPad({ side, kind, value, count, disabled, onTap, onUndo
         )}
       </Pressable>
       {onUndo ? (() => {
-        const small = height < 120;
-        const d = small ? 40 : 50;
+        const d = ring;
         const off = count === 0 || !!undoDisabled;
         return (
           <Pressable

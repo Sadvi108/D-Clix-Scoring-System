@@ -40,13 +40,20 @@ export default function SignIn() {
   const { width, height } = useWindowDimensions();
   const compact = height < 640; // phone in landscape
   const roomy = height >= 900;
-  // Keypad width: 600 on a tablet like the web, full width (minus margins) on a phone.
-  const padW = Math.min(600, width - space[5] * 2);
+  // Phone in landscape: logo and PIN boxes on the left, keypad on the right, so nothing scrolls.
+  const side = width > height && height < 560;
+  // Keypad width: 600 on a tablet like the web, full width (minus margins) on a phone, under half the width side by side.
+  const avail = width - 84 * 2;
+  // Side by side, the keypad keeps clear of the language button in the top-right corner.
+  const padW = side ? Math.min(440, Math.round(avail * 0.52) - 64) : Math.min(600, width - space[5] * 2);
   const gap = padW < 420 ? 10 : 16;
   const keyW = (padW - gap * 2) / 3;
   // Key height follows the screen height so all four rows fit without scrolling (tablet landscape included).
-  const keyH = Math.round(Math.max(48, Math.min(86, keyW * 0.46, (height - 500) / 4 - gap * 0.75)));
-  const slot = Math.min(64, (padW * 0.76 - 5 * 12) / 6);
+  const keyH = side
+    ? Math.round(Math.max(44, Math.min(72, (height - space[3] * 2 - gap * 3 - 12) / 4)))
+    : Math.round(Math.max(48, Math.min(86, keyW * 0.46, (height - 500) / 4 - gap * 0.75)));
+  const headW = side ? Math.round(avail * 0.48) - space[4] : padW;
+  const slot = Math.min(side ? 48 : 64, (headW * (side ? 0.95 : 0.76) - 5 * (side ? 8 : 12)) / 6);
   const [pin, setPin] = useState('');
   // A message from the server when this tablet was signed out (expired, or moved to another device).
   const [err, setErr] = useState<string | null>(sess.message || null);
@@ -112,7 +119,8 @@ export default function SignIn() {
         else if (k === 'Enter') signIn();
       }} />
       <ScrollView contentContainerStyle={[styles.body, { paddingVertical: compact ? space[3] : roomy ? space[6] : space[4] }, compact && { paddingHorizontal: 84 }]} keyboardShouldPersistTaps="handled">
-        <View style={{ width: padW, gap: compact ? space[3] : roomy ? space[5] : space[4], alignItems: 'center' }}>
+        <View style={side ? { flexDirection: 'row', alignItems: 'center', gap: space[4] } : { width: padW, gap: compact ? space[3] : roomy ? space[5] : space[4], alignItems: 'center' }}>
+          <View style={{ width: side ? headW : undefined, alignItems: 'center', gap: side ? space[3] : compact ? space[3] : roomy ? space[5] : space[4] }}>
           <View style={{ alignItems: 'center', gap: 6 }}>
             {/* D-CLIX SportScore logo (round, with its own orange ring). */}
             <View style={[styles.logo, !roomy && { width: compact ? 80 : 104, height: compact ? 80 : 104, borderRadius: compact ? 40 : 52 }]}>
@@ -123,7 +131,7 @@ export default function SignIn() {
           </View>
 
           {/* Six PIN boxes; the next empty box is highlighted. Digits are hidden. */}
-          <View style={{ flexDirection: 'row', gap: 12 }} accessibilityLabel={`${pin.length} of ${LENGTH} digits entered`} accessibilityLiveRegion="polite">
+          <View style={{ flexDirection: 'row', gap: side ? 8 : 12 }} accessibilityLabel={`${pin.length} of ${LENGTH} digits entered`} accessibilityLiveRegion="polite">
             {Array.from({ length: LENGTH }).map((_, i) => {
               const focus = i === pin.length && !err;
               return (
@@ -134,8 +142,9 @@ export default function SignIn() {
             })}
           </View>
           <Txt accessibilityRole="alert" style={{ minHeight: 20, color: N.alert, fontSize: 15, textAlign: 'center', marginTop: -space[2] }}>{err ?? ''}</Txt>
+          </View>
 
-          <View style={[styles.grid, { gap }]}>
+          <View style={[styles.grid, { gap, width: padW }, side && { marginRight: 64 }]}>
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => key(d, () => digit(d)))}
             {key('back', back, { icon: 'backspace', a11y: 'Delete last digit', disabled: pin.length === 0 })}
             {key('0', () => digit('0'))}

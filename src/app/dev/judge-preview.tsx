@@ -9,6 +9,7 @@ import { ScoringCutoff } from '@/features/judge/ScoringCutoff';
 import { ScoringFreestyle } from '@/features/judge/ScoringFreestyle';
 import { ScoringPK } from '@/features/judge/ScoringPK';
 import { Standby } from '@/features/judge/Standby';
+import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { cutoffCurrent, freestyleCurrent, freestyleSheet, pkCurrent, recognizedSheet, ringState } from '@/live/__fixtures__/judge';
 import { createJudgeLocal, type LocalCtx } from '@/live/judgeLocal';
 import { buildJudgeView } from '@/live/judgeView';
@@ -24,6 +25,8 @@ export default function JudgePreview() {
   const [confirming, setConfirming] = useState(false);
   const local = useMemo(() => createJudgeLocal({ save: async () => {}, canSave: () => false, setTimer: (f, ms) => setTimeout(f, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) }), []);
   useStore(local.store);
+  // Same rule as the real judge screen: PK is always landscape, the rest follow the device setting.
+  useFreeOrientation(kind === 'pk' ? 'landscape' : null);
   if (!__DEV__) return <Redirect href="/" />;
 
   const base = kind === 'pk' ? pkCurrent : kind === 'cutoff' ? cutoffCurrent : kind === 'freestyle' ? freestyleCurrent : null;

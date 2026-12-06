@@ -95,7 +95,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
       <KeypadCapture onAction={onKeypad} active={grid == null && !j.confirming} />
       <MatchBar onHome={() => router.push('/ring-status')} compact={!wide || short} matchNo={v.gameNo} ring={wide ? `Ring ${v.ring}` : undefined} category={v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
       {notice ? <LockBanner icon={notice.icon} text={notice.text} /> : null}
-      <View style={[styles.who, { backgroundColor: c.chungSoft }]}>
+      <View style={[styles.who, { backgroundColor: c.chungSoft }, short && { paddingVertical: 6 }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
             <View style={[styles.tag, { backgroundColor: c.chung }]}><Txt v="overline" color="#ffffff" style={{ fontSize: 10 }}>{chung.athlete.entryId}</Txt></View>
@@ -103,11 +103,11 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
             <Txt v="overline" color="inkMuted">{chung.athlete.nat}</Txt>
             <RuleBadge tone="draft" label="Freestyle" />
           </View>
-          <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: wide ? 22 : 17 }}>{chung.athlete.name}</Txt>
+          <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: short ? 16 : wide ? 22 : 17 }}>{chung.athlete.name}</Txt>
           {chung.athlete.members?.length ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{chung.athlete.members.join(' · ')}</Txt> : null}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: 34, lineHeight: 34 }}>{v.clock.text}</Txt>
+          <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: short ? 26 : 34, lineHeight: short ? 26 : 34 }}>{v.clock.text}</Txt>
           <Txt v="overline" color="inkMuted" style={{ fontSize: 10 }}>{v.formName}</Txt>
         </View>
       </View>
