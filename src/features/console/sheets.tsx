@@ -1,12 +1,13 @@
 // Pick-and-confirm sheets of the console. A sheet only collects a choice; the final action always
 // goes through `ask`, which the console turns into an ActionSheet and `run(...)`.
 import type { ReactNode } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import type { ActionResult, DisplayLink, GameForms, OptionsPerformance } from '@/api/types';
 import type { ConsoleView, SeatTile } from '@/live/consoleView';
 import { api, baseUrl, texts } from '@/live';
+import { PEN_BUTTON_MIN_HEIGHT, firstEnabled, penaltyButtons, penaltyColumns, penaltyReasonLabel, type PenaltyButton } from '@/live/penaltyTypes';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { QrCode } from '@/ui/QrCode';
@@ -234,10 +235,30 @@ function Loading({ error }: { error: string | null }) {
 const BAD = ['DISQUALIFIED', 'WITHDRAWN', 'NO_SHOW'];
 const perfName = (p: OptionsPerformance) => `${p.name} · Form ${p.formNo}${p.attempt > 1 ? ` · attempt ${p.attempt}` : ''}`;
 
+/** The penalty / warning types as big buttons: two columns, one on a narrow window; the chosen one is highlighted, the ones this user may not apply are dimmed. */
+function TypeButtons({ buttons, selected, columns, onPick }: { buttons: PenaltyButton[]; selected: string | null; columns: 1 | 2; onPick: (code: string) => void }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      {buttons.map((b) => {
+        const on = b.code === selected;
+        return (
+          <Pressable key={b.code} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: b.disabled }} disabled={b.disabled} onPress={() => onPick(b.code)}
+            style={{ flexGrow: 1, flexBasis: columns === 1 ? '100%' : '47%', minHeight: PEN_BUTTON_MIN_HEIGHT, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md, borderWidth: 2,
+              alignItems: 'center', justifyContent: 'center', borderColor: on ? c.chung : c.hairline, backgroundColor: on ? c.chungSoft : c.surfaceRaised, opacity: b.disabled ? 0.4 : 1 }}>
+            <Txt v="label" style={{ textAlign: 'center' }}>{b.label}</Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Penalties, restart, re-perform, disqualify and reinstate (web `moreModal`). */
 export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
   const gameId = v.gameId;
   const chief = v.role === 'CHIEF';
+  const { width } = useWindowDimensions();
   const { data: o, error } = useLoad(() => api.options(gameId ?? ''));
   const [perfId, setPerfId] = useState<number | null>(null);
   const [typeCode, setTypeCode] = useState<string | null>(null);
@@ -252,7 +273,10 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
   const dq = o.performances.filter((p) => p.status === 'DISQUALIFIED');
   const perf = live.find((p) => p.performanceId === perfId) ?? null;
   const types = perf ? o.penaltyTypes[String(perf.ruleSetId)] ?? [] : [];
-  const type = types.find((t) => t.code === typeCode) ?? null;
+  const buttons = penaltyButtons(types, chief, texts.t);
+  // Like the portal, the sheet starts on the first type the user may apply.
+  const typeSel = buttons.find((b) => b.code === typeCode && !b.disabled)?.code ?? firstEnabled(buttons);
+  const type = types.find((t) => t.code === typeSel) ?? null;
   const pens = o.performances.flatMap((p) => p.penalties.map((x) => ({ p, x })));
   const formNo = o.formNo ?? live[0]?.formNo ?? v.formNo;
   // Athletes performing the open form: with two on the mat, restart / re-perform ask which one.
@@ -288,7 +312,7 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
     ask({
       title: `${type.label} −${type.value}`,
       text: perfName(perf),
-      reason: 'Reason',
+      reason: penaltyReasonLabel(buttons.find((b) => b.code === type.code), texts.t),
       reasonRequired: type.requireReason,
       okLabel: 'Apply penalty',
       go: (reason) => void run('Penalty', () => api.penalty(o.gameId, perf.performanceId, type.code, reason), 'Penalty applied'),
@@ -344,10 +368,7 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
           {perf ? (
             <>
               <Txt v="caption" color="inkMuted">Type</Txt>
-              {types.length ? types.map((t) => {
-                const no = !chief && t.appliedBy === 'CHIEF';
-                return <ChoiceRow key={t.code} label={`${t.label} −${t.value}${no ? ' (chief only)' : ''}`} on={typeCode === t.code} disabled={no} onPress={() => setTypeCode(t.code)} />;
-              }) : <Txt v="body" color="inkMuted">No penalty types for this athlete.</Txt>}
+              {buttons.length ? <TypeButtons buttons={buttons} selected={typeSel} columns={penaltyColumns(width)} onPick={setTypeCode} /> : <Txt v="body" color="inkMuted">No penalty types for this athlete.</Txt>}
             </>
           ) : null}
           <Button label="Apply penalty" block disabled={!perf || !type} onPress={applyPenalty} />
