@@ -144,12 +144,12 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
     text: t('wl_stop_text', 'The timer stops and the time is checked (over / under time). The judges keep their accuracy / technical scores and then give the presentation score. If you pressed it by mistake you can continue the timer before any judge has sent.'),
     okLabel: t('wl_stop_game', 'Stop game'),
     danger: true,
-    go: () => void run('Stop', () => api.stop(id), (res) => {
+    go: () => { waiveRef.current = null; void run('Stop', () => api.stop(id), (res) => {
       const tc = (res as ActionResult | undefined)?.current?.timeCheck;
       // The question opens after the notice, on the next tick (like `ask`).
       if (tc?.pending) setTimeout(() => timeWarning(id, tc, true), 0);
       return tc?.result === 'OK' ? t('wl_tw_ok', 'Stopped at {t}: within the time', { t: fmtUp(tc.elapsedSec * 1000) }) : t('wl_game_stopped', 'Timer stopped');
-    }),
+    }); },
   });
   // Stop pressed by mistake: the timer runs on (refused by the server once a judge has sent).
   const continueClock = (id: string) => ask({
