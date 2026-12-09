@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ApiError } from '@/api/client';
 import { ChiefShell } from '@/features/chief/ChiefShell';
-import { afterClaim, api, session, useSession } from '@/live';
+import { afterClaim, api, session, texts, useSession, useTexts } from '@/live';
 import { overviewCards, type RingCard, type Tone } from '@/live/chiefView';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
@@ -19,6 +19,7 @@ export default function AllRings() {
 }
 
 function Rings() {
+  useTexts();
   const router = useRouter();
   const p = useSession().profile;
   const { width } = useWindowDimensions();
@@ -43,7 +44,7 @@ function Rings() {
     }
   }
 
-  const cards = data ? overviewCards(data, p?.ring ?? null) : [];
+  const cards = data ? overviewCards(data, p?.ring ?? null, texts.t) : [];
   return (
     <>
       <View style={{ gap: 2 }}>

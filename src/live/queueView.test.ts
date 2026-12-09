@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cutoffOpCurrent, cutoffReview, opState } from './__fixtures__/console';
 import { buildConsoleView, type ConsoleViewInput } from './consoleView';
-import { buildQueueExtras, CAT_COLORS, catOf, seatReady, seatText } from './queueView';
+import { buildQueueExtras, CAT_COLORS, catOf, resetCatColors, seatReady, seatText } from './queueView';
 
 const input = (p: Partial<ConsoleViewInput> = {}): ConsoleViewInput => ({ state: opState(cutoffOpCurrent), review: null, role: 'OPERATOR', conn: true, sinceRecvMs: 0, ...p });
 const shown = (v: ReturnType<typeof buildConsoleView>) => Object.keys(v.actions).sort();
@@ -10,9 +10,11 @@ const W = { name: 'RECOGNIZED INDIVIDUAL WANITA', ageGroup: 'Cadet', gender: 'Fe
 const L = { name: 'RECOGNIZED INDIVIDUAL LELAKI', ageGroup: 'Cadet', gender: 'Male' };
 
 test('category: same key and colour for the same category; text skips blanks', () => {
+  resetCatColors();
   assert.equal(catOf(W)?.key, catOf({ ...W, round: 'FINAL' })?.key);
-  assert.ok(CAT_COLORS.includes(catOf(W)!.color)); // without a ring state: a steady colour from the key
-  assert.equal(catOf(W)?.color, catOf(W)?.color);
+  assert.equal(catOf(W)?.color, CAT_COLORS[0]);
+  assert.equal(catOf(L)?.color, CAT_COLORS[1]); // a different category takes the next colour
+  assert.equal(catOf({ ...W, round: 'FINAL' })?.color, CAT_COLORS[0]);
   assert.equal(catOf({ name: 'A', gender: 'Male' })?.text, 'A · Male');
   assert.equal(catOf(null), null);
 });
@@ -81,6 +83,7 @@ test('board: averages per part and why a figure was dropped', () => {
 });
 
 test('category colours: next palette colour in order of first appearance, plan first, then the queue', () => {
+  resetCatColors();
   const M = { name: 'MIXED', ageGroup: 'Senior', gender: 'Mixed' };
   const st = {
     ...opState(cutoffOpCurrent),
@@ -97,12 +100,16 @@ test('category colours: next palette colour in order of first appearance, plan f
   assert.deepEqual(x.nowCat?.color, CAT_COLORS[1]); // plan order: W = 0, L = 1, M = 2
   assert.deepEqual(x.next.map((r) => r.cat?.color), [CAT_COLORS[1], CAT_COLORS[2]]);
   assert.deepEqual(x.plan?.rows.map((r) => r.color), [CAT_COLORS[0], CAT_COLORS[1], CAT_COLORS[2]]);
-  // no plan: first seen = the mat, then the queue; the same state twice gives the same colours
-  const np = { ...st, plan: undefined };
-  const a = buildQueueExtras(np, 'OPERATOR', { canHold: true }), b = buildQueueExtras(np, 'OPERATOR', { canHold: true });
+  // a colour never changes once given: the first category leaves the plan and the queue, the others keep theirs
+  const later = buildQueueExtras({ ...st, plan: st.plan.slice(1) }, 'OPERATOR', { canHold: true });
+  assert.deepEqual(later.plan?.rows.map((r) => r.color), [CAT_COLORS[1], CAT_COLORS[2]]);
+  assert.equal(catOf(W)?.color, CAT_COLORS[0]);
+  // no plan, fresh session: first seen = the mat, then the queue
+  resetCatColors();
+  const a = buildQueueExtras({ ...st, plan: undefined }, 'OPERATOR', { canHold: true });
   assert.deepEqual([a.nowCat?.color, a.next[1].cat?.color], [CAT_COLORS[0], CAT_COLORS[1]]);
-  assert.deepEqual(a, b);
   assert.equal(a.plan, null);
+  resetCatColors();
   // the 9th category repeats the set
   const nine = Array.from({ length: 9 }, (_, i) => ({ cat: { name: `C${i}` }, kind: 'PK' as const, first: i, last: i, left: 1, total: 1 }));
   const many = buildQueueExtras({ ...st, plan: nine }, 'OPERATOR', { canHold: true }).plan!;
@@ -120,7 +127,7 @@ test('plan card: only with more than one category; done / now / queued tags and 
   assert.deepEqual(p.rows.map((r) => [r.cat, r.sub, r.tag.label, r.now]), [
     ['RECOGNIZED INDIVIDUAL WANITA · Cadet · Female', 'Cut-off · games 1-4 · 0 of 4 left', 'Done', false],
     ['RECOGNIZED INDIVIDUAL LELAKI · Cadet · Male', 'Cut-off · games 5-9 · 3 of 5 left', 'Now', true],
-    ['MIXED', 'PK · games 10-12 · 3 of 3 left', 'Queued', false],
+    ['MIXED', 'Head to head · games 10-12 · 3 of 3 left', 'Queued', false],
   ]);
   assert.equal(buildQueueExtras({ ...st, plan: st.plan.slice(0, 1) }, 'OPERATOR', { canHold: true }).plan, null);
 });

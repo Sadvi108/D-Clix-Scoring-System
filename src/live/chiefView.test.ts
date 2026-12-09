@@ -7,9 +7,9 @@ import { athleteFigure, auditLines, canUndoOutcome, gameReason, gameTag, history
 
 test('ring cards: state, game line, progress, people', () => {
   const [a, d, e] = overviewCards(overview, 'D');
-  assert.deepEqual([a.tone, a.state, a.game, a.detail], ['ok', 'Scoring', '5 · SAMPLE ATHLETE A', 'Cut-off · Form 1 · Sent 1/3']);
+  assert.deepEqual([a.tone, a.state, a.game, a.detail], ['ok', 'Scoring', '5 · SAMPLE ATHLETE A', 'Cut-off · Form 1 · sent 1/3']);
   assert.deepEqual([a.pct, a.done, a.left, a.operator, a.judgesOnline, a.judgesSignedIn, a.tie, a.mine], [31, 4, 9, 'online', 2, 3, false, false]);
-  assert.deepEqual([d.tone, d.state, d.detail, d.operator, d.tie, d.mine], ['warn', 'Paused', 'PK · Quarter Final · Form 1 · Sent 0/?', 'offline', true, true]);
+  assert.deepEqual([d.tone, d.state, d.detail, d.operator, d.tie, d.mine], ['warn', 'Paused', 'Head to head · Quarter Final · Form 1 · sent 0/?', 'offline', true, true]);
   assert.deepEqual([e.tone, e.state, e.game, e.operator, e.pct], ['idle', 'Idle', null, 'none', 0]);
 });
 
@@ -23,11 +23,11 @@ test('ring card: stopped clock wins over stage; other stages by name', () => {
 
 test('history rows and outcome tags', () => {
   const [pk, ns, st] = historyList.games.map((g) => historyRow(g));
-  assert.deepEqual([pk.no, pk.title, pk.sub, pk.winner, pk.tag.label, pk.tag.tone], ['12', 'SAMPLE BLUE vs SAMPLE RED', 'PK · Semi Final', 'SAMPLE BLUE', 'Released', 'ok']);
+  assert.deepEqual([pk.no, pk.title, pk.sub, pk.winner, pk.tag.label, pk.tag.tone], ['12', 'SAMPLE BLUE vs SAMPLE RED', 'Head to head · Semi Final', 'SAMPLE BLUE', 'Released', 'ok']);
   assert.deepEqual([ns.tag.label, ns.tag.tone, ns.winner], ['No-show', 'bad', null]);
   assert.equal(st.sub, 'Cut-off · stopped');
   assert.deepEqual([st.tag.label, st.tag.tone], ['Released (game was stopped)', 'warn']);
-  assert.deepEqual(outcomeTag('DISQUALIFIED'), { label: 'DQ', tone: 'bad' });
+  assert.deepEqual(outcomeTag('DISQUALIFIED'), { label: 'Disqualified', tone: 'bad' });
   assert.deepEqual(outcomeTag('SOMETHING'), { label: 'SOMETHING', tone: 'idle' });
 });
 
@@ -42,7 +42,7 @@ test('rounds list: PK categories and cut-off rounds', () => {
   assert.deepEqual(v.pk[0].games.map((g) => [g.title, g.sub]), [['Quarter Final · Game 1', 'SAMPLE BLUE vs SAMPLE RED'], ['Quarter Final · Game 2', 'Winner: X · Y']]);
   assert.deepEqual(v.rounds.map((r) => [r.title, r.sub, r.pct, r.decided]), [
     ['RECOGNIZED INDIVIDUAL WANITA · Round FINAL', 'POOMSAE INDIVIDUAL · Cadet (13 tahun – 14 tahun) · Female · 2/6 scored', 33, false],
-    ['Individual Male · Round R1', 'Poomsae · Senior · Male · 24/24 scored · top 8 qualify', 100, true],
+    ['Individual Male · Round R1', 'Poomsae · Senior · Male · 24/24 scored · Top 8 qualify (cut line)', 100, true],
   ]);
   assert.equal(v.empty, false);
   assert.equal(roundsView({ date: 'd', rounds: [], pk: [] }).empty, true);
@@ -144,4 +144,8 @@ test('stopped game: warning tag, reason in the sub line and the detail, no score
 test('results: a PK category with games still to play says how many', () => {
   const v = roundsView({ ...roundsList, pk: [{ ...roundsList.pk![0], toPlay: 3 }] });
   assert.equal(v.pk[0].title, 'POOMSAE PAIR · Cadet · Mixed · MIXED PAIR · 3 games to play');
+});
+
+test('results: no games-to-play text when none are left', () => {
+  assert.equal(roundsView({ ...roundsList, pk: [{ ...roundsList.pk![0], toPlay: 0 }] }).pk[0].title, 'POOMSAE PAIR · Cadet · Mixed · MIXED PAIR');
 });

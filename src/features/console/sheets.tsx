@@ -233,7 +233,7 @@ function Loading({ error }: { error: string | null }) {
 }
 
 const BAD = ['DISQUALIFIED', 'WITHDRAWN', 'NO_SHOW'];
-const perfName = (p: OptionsPerformance) => `${p.name} · Form ${p.formNo}${p.attempt > 1 ? ` · attempt ${p.attempt}` : ''}`;
+const perfName = (p: OptionsPerformance) => `${p.name} · ${texts.t('wl_form_n', 'Form {n}', { n: p.formNo })}${p.attempt > 1 ? ` · ${texts.t('wl_act_attempt', 'attempt {n}', { n: p.attempt })}` : ''}`;
 
 /** The penalty / warning types as big buttons: two columns, one on a narrow window; the chosen one is highlighted, the ones this user may not apply are dimmed. */
 function TypeButtons({ buttons, selected, columns, onPick }: { buttons: PenaltyButton[]; selected: string | null; columns: 1 | 2; onPick: (code: string) => void }) {
@@ -244,7 +244,7 @@ function TypeButtons({ buttons, selected, columns, onPick }: { buttons: PenaltyB
         const on = b.code === selected;
         return (
           <Pressable key={b.code} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: b.disabled }} disabled={b.disabled} onPress={() => onPick(b.code)}
-            style={{ flexGrow: 1, flexBasis: columns === 1 ? '100%' : '47%', minHeight: PEN_BUTTON_MIN_HEIGHT, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md, borderWidth: 2,
+            style={{ width: columns === 1 ? '100%' : '48%', minHeight: PEN_BUTTON_MIN_HEIGHT, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md, borderWidth: 2,
               alignItems: 'center', justifyContent: 'center', borderColor: on ? c.chung : c.hairline, backgroundColor: on ? c.chungSoft : c.surfaceRaised, opacity: b.disabled ? 0.4 : 1 }}>
             <Txt v="label" style={{ textAlign: 'center' }}>{b.label}</Txt>
           </Pressable>
@@ -266,7 +266,7 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
   const [who, setWho] = useState<'RESTART' | 'REPERFORM' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   if (!gameId) return null;
-  if (!o) return <CenterSheet title="More actions" onClose={onClose}><Loading error={error} /></CenterSheet>;
+  if (!o) return <CenterSheet title={texts.t('wl_more', 'Penalties & Warnings')} onClose={onClose}><Loading error={error} /></CenterSheet>;
 
   const pk = o.kind === 'PK';
   const live = o.performances.filter((p) => !BAD.includes(p.status));
@@ -314,8 +314,8 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
       text: perfName(perf),
       reason: penaltyReasonLabel(buttons.find((b) => b.code === type.code), texts.t),
       reasonRequired: type.requireReason,
-      okLabel: 'Apply penalty',
-      go: (reason) => void run('Penalty', () => api.penalty(o.gameId, perf.performanceId, type.code, reason), 'Penalty applied'),
+      okLabel: texts.t('wl_pen_apply', 'Apply penalty'),
+      go: (reason) => void run('Penalty', () => api.penalty(o.gameId, perf.performanceId, type.code, reason), texts.t('wl_pen_applied', 'Penalty applied')),
     });
   };
   const two = running.length > 1;
@@ -359,37 +359,37 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
   }
 
   return (
-    <CenterSheet title="More actions" onClose={onClose}>
-      <Txt v="overline" color="inkMuted">Penalty</Txt>
+    <CenterSheet title={texts.t('wl_more', 'Penalties & Warnings')} onClose={onClose}>
+      <Txt v="overline" color="inkMuted">{texts.t('wl_act_penalty', 'Penalty')}</Txt>
       {live.length ? (
         <>
-          <Txt v="caption" color="inkMuted">Athlete</Txt>
+          <Txt v="caption" color="inkMuted">{texts.t('wl_pen_athlete', 'Athlete and form')}</Txt>
           {live.map((p) => <ChoiceRow key={p.performanceId} label={perfName(p)} on={perfId === p.performanceId} onPress={() => { setPerfId(p.performanceId); setTypeCode(null); }} />)}
           {perf ? (
             <>
-              <Txt v="caption" color="inkMuted">Type</Txt>
-              {buttons.length ? <TypeButtons buttons={buttons} selected={typeSel} columns={penaltyColumns(width)} onPick={setTypeCode} /> : <Txt v="body" color="inkMuted">No penalty types for this athlete.</Txt>}
+              <Txt v="caption" color="inkMuted">{texts.t('wl_pen_type', 'Penalty type')}</Txt>
+              {buttons.length ? <TypeButtons buttons={buttons} selected={typeSel} columns={penaltyColumns(width)} onPick={setTypeCode} /> : <Txt v="body" color="inkMuted">{texts.t('wl_pen_none', 'No penalty types for this rule set.')}</Txt>}
             </>
           ) : null}
-          <Button label="Apply penalty" block disabled={!perf || !type} onPress={applyPenalty} />
+          <Button label={texts.t('wl_pen_apply', 'Apply penalty')} block disabled={!perf || !type} onPress={applyPenalty} />
         </>
       ) : <Txt v="body" color="inkMuted">No athlete can take a penalty now.</Txt>}
 
       {pens.length ? (
         <>
-          <Txt v="overline" color="inkMuted">Current penalties</Txt>
+          <Txt v="overline" color="inkMuted">{texts.t('wl_pen_current', 'Penalties on this game')}</Txt>
           {pens.map(({ p, x }) => (
             <Row key={x.penaltyId}>
-              <Txt v="body" style={{ flex: 1, minWidth: 200 }}>{`${p.name} · Form ${p.formNo} · ${x.label} −${x.value}${x.reason ? ` (${x.reason})` : ''}`}</Txt>
+              <Txt v="body" style={{ flex: 1, minWidth: 200 }}>{`${p.name} · ${texts.t('wl_form_n', 'Form {n}', { n: p.formNo })} · ${x.label} −${x.value}${x.reason ? ` (${x.reason})` : ''}`}</Txt>
               {chief ? (
-                <Button label="Remove" variant="danger" onPress={() => ask({
-                  title: 'Remove this penalty?',
+                <Button label={texts.t('wl_pen_remove', 'Remove')} variant="danger" onPress={() => ask({
+                  title: texts.t('wl_pen_remove_q', 'Remove this penalty?'),
                   text: `${p.name} · ${x.label} −${x.value}`,
                   reason: 'Reason',
                   reasonRequired: true,
-                  okLabel: 'Remove',
+                  okLabel: texts.t('wl_pen_remove', 'Remove'),
                   danger: true,
-                  go: (reason) => void run('Remove penalty', () => api.voidPenalty(x.penaltyId, reason), 'Penalty removed'),
+                  go: (reason) => void run('Remove penalty', () => api.voidPenalty(x.penaltyId, reason), texts.t('wl_pen_removed', 'Penalty removed')),
                 })} />
               ) : null}
             </Row>
@@ -419,7 +419,7 @@ export function MoreSheet({ v, run, ask, onClose }: SheetCtx) {
 }
 
 export type FormsMode = 'pk' | 'game' | 'round';
-const FORMS_TITLE: Record<FormsMode, string> = { pk: 'Forms of this game', game: 'Form of this game', round: 'Forms of this round' };
+const formsTitle = (mode: FormsMode) => ({ pk: texts.t('wl_sf_title', 'Forms of this game'), game: 'Form of this game', round: 'Forms of this round' })[mode];
 
 /** Forms: a PK game (web `formsModal`), one cut-off game, or the whole round (chief) — portal Dec 2026. */
 export function FormsSheet({ v, run, ask, onClose, mode = 'pk', roundId }: Omit<SheetCtx, 'v'> & { v: Pick<ConsoleView, 'gameId'>; mode?: FormsMode; roundId?: number | null }) {
@@ -427,7 +427,7 @@ export function FormsSheet({ v, run, ask, onClose, mode = 'pk', roundId }: Omit<
   const { data: o, error } = useLoad(() => (mode === 'round' ? api.roundForms(roundId ?? 0) : api.forms(gameId ?? '')));
   const [sel, setSel] = useState<number[] | null>(null);
   if (mode === 'round' ? !roundId : !gameId) return null;
-  if (!o) return <CenterSheet title={FORMS_TITLE[mode]} onClose={onClose}><Loading error={error} /></CenterSheet>;
+  if (!o) return <CenterSheet title={formsTitle(mode)} onClose={onClose}><Loading error={error} /></CenterSheet>;
   return <FormsBody o={o} mode={mode} target={mode === 'round' ? roundId! : o.gameId ?? gameId!} run={run} ask={ask} onClose={onClose} sel={sel} setSel={setSel} />;
 }
 
@@ -456,7 +456,7 @@ function FormsBody({ o, mode, target, run, ask, onClose, sel, setSel }: { o: Gam
       mode === 'round' ? 'Forms of the round saved' : mode === 'game' ? 'Form of this game changed' : 'Forms saved'),
   });
   return (
-    <CenterSheet title={FORMS_TITLE[mode]} subtitle={formsHint(mode, o, editable)} onClose={onClose}>
+    <CenterSheet title={formsTitle(mode)} subtitle={formsHint(mode, o, editable)} onClose={onClose}>
       {ids.map((id, i) => (
         <View key={i} style={{ gap: 4 }}>
           <Txt v="label">Form {i + 1}{lock(i) ? ' · locked' : ''}</Txt>

@@ -120,3 +120,14 @@ test('ranking: a stopped athlete reads "Stopped"; texts come through t', () => {
   const s = buildBoardScreen(feed({}), 0, undefined, tt);
   assert.ok(s.body.kind === 'live' && s.body.status === '<wl_d_scoring>Scoring');
 });
+
+test('penalty: only a positive number counts; a running clock crosses the limit with time since the poll', () => {
+  for (const bad of ['abc', '0', '0.0', '', null]) {
+    const c = boardCard('SOLO', 'F', '', judges, false, false, bad);
+    assert.deepEqual([c.tot, c.sub], ['8.55', ''], String(bad));
+  }
+  const live = (since: number) => buildBoardScreen(feed({ current: { ...cutCur, clock: clock({ elapsedMs: 99000, overAfterSec: 100 }) } }), since).body;
+  assert.ok(live(500).kind === 'live' && !(live(500) as { over: boolean }).over);
+  const late = live(2000) as { over: boolean; time: string };
+  assert.deepEqual([late.time, late.over], ['1:41', true]);
+});

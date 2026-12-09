@@ -34,10 +34,11 @@ export function clockView(c: Clock | null | undefined, sincePlain: number, t: Te
   }
   const elapsed = (c.elapsedMs ?? 0) + (c.running ? sinceMs : 0);
   const base = t(`wl_clk_${c.state}`, EN[c.state] ?? '');
-  if (c.plannedSec == null) {
-    return { text: fmtUp(elapsed), running: c.running, over: false, label: `${base} (${t('wl_count_up', 'count up')})`, limit: '', isBreak: false };
-  }
+  // Red once whole seconds pass the planned time plus the allowance (portal: no planned time needed).
   const over = c.overAfterSec != null && Math.floor(elapsed / 1000) > c.overAfterSec;
+  if (c.plannedSec == null) {
+    return { text: fmtUp(elapsed), running: c.running, over, label: `${base} (${t('wl_count_up', 'count up')})`, limit: '', isBreak: false };
+  }
   const limit = t('wl_clk_form', 'Form time {t}', { t: fmtUp(c.plannedSec * 1000) })
     + (c.allowanceSec ? ` · ${t('wl_clk_allow', '+{a} s allowance', { a: c.allowanceSec })}` : '');
   return { text: fmtUp(elapsed), running: c.running, over, label: over && c.state === 'RUNNING' ? t('wl_time_up', 'Time up') : base, limit, isBreak: false };

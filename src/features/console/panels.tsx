@@ -140,19 +140,16 @@ export function TapsPanel({ forms, open: startOpen = false }: { forms: ReviewFor
   const lines = tapLines(forms, texts.t);
   return (
     <Panel>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Txt v="overline" color="inkMuted">Deduction taps</Txt>
-        <Button label={open ? 'Hide' : 'Show'} variant="secondary" onPress={() => setOpen((o) => !o)} />
-      </View>
+      <Button label={open ? texts.t('wl_taps_hide', "Hide judges' scores") : texts.t('wl_taps_show', "View judges' scores")} variant="secondary" onPress={() => setOpen((o) => !o)} style={{ alignSelf: 'flex-start' }} />
       {open ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View>
             <View style={styles.trow}>
-              <Txt v="caption" color="inkMuted" style={styles.tref}>Ref</Txt>
-              <Txt v="caption" color="inkMuted" style={styles.tded}>Deduction</Txt>
-              <Txt v="caption" color="inkMuted" style={styles.tnum}>Counted</Txt>
-              <Txt v="caption" color="inkMuted" style={styles.tnum}>Tapped</Txt>
-              <Txt v="caption" color="inkMuted" style={styles.tnum}>Undone</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tref}>{texts.t('wl_taps_ref', 'Judge')}</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tded}>{texts.t('wl_taps_ded', 'Deduction')}</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tnum}>{texts.t('wl_taps_counted', 'Counted')}</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tnum}>{texts.t('wl_taps_taps', 'Tapped')}</Txt>
+              <Txt v="caption" color="inkMuted" style={styles.tnum}>{texts.t('wl_taps_undos', 'Undone')}</Txt>
             </View>
             {lines.map((l, i) => l.kind === 'head' ? (
               <Txt key={i} v="label" style={{ paddingTop: space[2], paddingBottom: 2 }}>{l.text}</Txt>

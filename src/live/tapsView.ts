@@ -12,17 +12,17 @@ export type TapLine =
 
 const n = (v: number | null | undefined) => (v == null ? '—' : String(v));
 
-function judgeLines(j: ReviewJudge): TapLine[] {
+function judgeLines(j: ReviewJudge, tx: TextFn): TapLine[] {
   const ref = `J${j.seat}`;
   const row = (ded: string, counted: string, taps: string, undos: string, tone: 'undone' | 'total' | 'muted' | null): TapLine =>
     ({ kind: 'row', ref, ded, counted, taps, undos, tone });
   const t = j.taps;
-  if (!t) return [row('Not recorded', '—', '—', '—', 'muted')];
+  if (!t) return [row(tx('wl_taps_nr', 'Not recorded'), '—', '—', '—', 'muted')];
   const out: TapLine[] = [];
-  if (!t.rows.length) out.push(row('No deductions', '0', n(t.totalTaps), n(t.totalUndos), null));
+  if (!t.rows.length) out.push(row(tx('wl_taps_none', 'No deductions'), '0', n(t.totalTaps), n(t.totalUndos), null));
   for (const r of t.rows) out.push(row(`${r.label} (−${r.value})`, n(r.counted), n(r.taps), n(r.undos), r.undos > 0 ? 'undone' : null));
-  if (t.rows.length > 1) out.push(row('Total', n(t.totalCounted), n(t.totalTaps), n(t.totalUndos), 'total'));
-  const notes = [t.correctedAfter ? 'Corrected after sending' : null, t.mismatch ? 'Please check' : null].filter(Boolean);
+  if (t.rows.length > 1) out.push(row(tx('wl_taps_total', 'Total'), n(t.totalCounted), n(t.totalTaps), n(t.totalUndos), 'total'));
+  const notes = [t.correctedAfter ? tx('wl_taps_corr', 'The score was changed after these taps') : null, t.mismatch ? tx('wl_taps_check', 'Tapped minus undone is not the counted number: please check') : null].filter(Boolean);
   if (notes.length) out.push(row(notes.join(' · '), '', '', '', 'muted'));
   return out;
 }
@@ -38,8 +38,8 @@ export function tapLines(forms: ReviewForm[] | null | undefined, t: TextFn = fil
   const out: TapLine[] = [];
   for (const f of forms ?? []) {
     for (const a of f.athletes) {
-      out.push({ kind: 'head', text: [`Form ${f.formNo}`, f.name, a.name].filter(Boolean).join(' · ') });
-      for (const j of a.judges) out.push(scoreLine(j, f.free, t), ...judgeLines(j));
+      out.push({ kind: 'head', text: [t('wl_form_n', 'Form {n}', { n: f.formNo }), f.name, a.name].filter(Boolean).join(' · ') });
+      for (const j of a.judges) out.push(scoreLine(j, f.free, t), ...judgeLines(j, t));
     }
   }
   return out;

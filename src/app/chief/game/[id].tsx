@@ -10,6 +10,7 @@ import { ToneTag } from '@/features/chief/ToneTag';
 import { ReviewTable, TapsPanel } from '@/features/console/panels';
 import { usePkSides } from '@/features/judge/sideLayout';
 import { api, texts, useSession, useTexts } from '@/live';
+import { kindName } from '@/live/queueView';
 import { athleteFigure, auditLines, canUndoOutcome, catLineOf, gameReason, gameTag, stoppedWord, winnerName } from '@/live/chiefView';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
@@ -35,7 +36,7 @@ function Detail() {
   const role = useSession().profile?.role ?? 'JUDGE';
   const [undoing, setUndoing] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const back = <Button label="‹  History" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chief/history'))} />;
+  const back = <Button label={texts.t('wl_back_hist', '← Back to history')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chief/history'))} />;
   if (!data) return <>{back}<Notice text={error} />{error ? <Button label="Try again" variant="secondary" onPress={reload} /> : <Txt v="body" color="inkMuted">Loading…</Txt>}</>;
   const g = data.game;
   if (!g) return <>{back}<Txt v="body" color="inkMuted">This game is not in the history.</Txt></>;
@@ -53,7 +54,7 @@ function Detail() {
         {back}
         <View style={{ flex: 1, minWidth: 220 }}>
           <Txt v="title" style={{ fontSize: 24 }} numberOfLines={2}>{g.gameNo} · {g.label}</Txt>
-          <Txt v="caption" color="inkMuted">{[g.ring ? `Ring ${g.ring}` : null, catLineOf(g), pk ? 'PK' : 'Cut-off', g.roundName, g.stopped ? stoppedWord(g, texts.t) : null, g.finishedAt ? `finished ${hms(g.finishedAt)}` : null].filter(Boolean).join(' · ')}</Txt>
+          <Txt v="caption" color="inkMuted">{[g.ring ? `${texts.t('ring', 'Ring')} ${g.ring}` : null, catLineOf(g), kindName(pk ? 'PK' : 'CUTOFF', texts.t), g.roundName, g.stopped ? stoppedWord(g, texts.t) : null, g.finishedAt ? `finished ${hms(g.finishedAt)}` : null].filter(Boolean).join(' · ')}</Txt>
           {reason ? <Txt v="caption">{reason}</Txt> : null}
         </View>
         <ToneTag label={tag.label} tone={tag.tone} />
@@ -69,20 +70,20 @@ function Detail() {
           onConfirm={(reason) => {
             setUndoing(false);
             api.undoOutcome(g.gameId, reason, g.ring ?? ring).then(
-              (x) => { setMsg({ ok: true, text: x?.plays === 'AFTER_CURRENT' ? 'Another game is being scored: this game plays right after it' : 'Game is back in the queue' }); reload(); },
+              (x) => { setMsg({ ok: true, text: x?.plays === 'AFTER_CURRENT' ? texts.t('wl_unhold_queued', 'Another game is being scored: this game plays right after it') : texts.t('wl_undo_done', 'Game is back in the queue') }); reload(); },
               (e: unknown) => setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }),
             );
           }}
         />
       ) : null}
-      {win ? <Txt v="heading" color="goldText">Winner: {win}</Txt> : null}
+      {win ? <Txt v="heading" color="goldText">{texts.t('wl_winner_is', 'Winner: {name}', { name: win })}</Txt> : null}
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[4] }}>
         {athletes.map((a) => {
           const blue = a.corner !== 'RED';
           const fig = athleteFigure(g, a, texts.t);
           return (
             <View key={a.corner + a.entryId} style={[styles.card, { flex: 1, backgroundColor: c.surface, borderColor: blue ? c.chung : c.hong, borderWidth: g.winner === a.corner ? 2.5 : 1.5 }]}>
-              <Txt v="overline" color={blue ? 'chungText' : 'hongText'}>{a.corner === 'SOLO' ? `Entry ${a.entryId}` : blue ? 'Chung · Blue' : 'Hong · Red'}</Txt>
+              <Txt v="overline" color={blue ? 'chungText' : 'hongText'}>{a.corner === 'SOLO' ? `Entry ${a.entryId}` : blue ? texts.t('corner_BLUE', 'Chung') : texts.t('corner_RED', 'Hong')}</Txt>
               <Txt v="title" style={{ fontSize: 22, color: blue ? c.chungText : c.hongText }} numberOfLines={1}>{a.name}</Txt>
               {a.team ? <Txt v="caption" color="inkMuted">{a.team}</Txt> : null}
               <Txt v="scoreXl" style={{ fontSize: 40, lineHeight: 42 }}>{fig.total}</Txt>

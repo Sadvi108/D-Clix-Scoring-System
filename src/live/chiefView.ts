@@ -1,16 +1,17 @@
 // What the chief screens show, from /rings/overview, /history, /rounds and /rounds/{id}/results.
 // Same rules as the web app (live.php allRingsHtml, historyHtml, resultsHtml). Pure, tested without React.
 import type { AuditItem, GameOutcome, HistoryAthlete, HistoryGame, RingsOverview, Role, RoundResults, RoundsList } from '../api/types';
-import { catOf } from './queueView';
+import { catOf, kindName } from './queueView';
 import { fill, type TextFn } from './textFn';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle';
 export interface Tag { label: string; tone: Tone }
 
 const STAGE: Record<string, string> = {
-  QUEUED: 'Queued', ON_MAT: 'On mat', SCORING_OPEN: 'Scoring', JUDGES_SENT: 'Judges sent', WITH_CHIEF: 'With chief', RELEASED: 'Released',
+  QUEUED: 'Queued', ON_MAT: 'On mat', SCORING_OPEN: 'Scoring', JUDGES_SENT: 'Judges sent', WITH_CHIEF: 'With RIC', RELEASED: 'Released',
 };
-const kindName = (k: string | undefined) => (k === 'PK' ? 'PK' : 'Cut-off');
+const stageText = (t: TextFn, st: string) => t(`stage_${st}`, STAGE[st] ?? String(st));
+const kind = (k: string | undefined, t: TextFn) => kindName(k === 'PK' ? 'PK' : 'CUTOFF', t);
 const join = (xs: (string | null | undefined | false)[], sep = ' · ') => xs.filter((x): x is string => !!x).join(sep);
 
 export interface RingCard {
@@ -30,21 +31,21 @@ export interface RingCard {
   mine: boolean;
 }
 
-export function overviewCards(o: RingsOverview, myRing: string | null): RingCard[] {
+export function overviewCards(o: RingsOverview, myRing: string | null, t: TextFn = fill): RingCard[] {
   return o.rings.map((r) => {
     const c = r.current;
-    const [tone, state]: [Tone, string] = !c ? ['idle', 'Idle']
-      : c.clock?.state === 'STOPPED' ? ['bad', 'Stopped']
-        : c.clock?.state === 'PAUSED' ? ['warn', 'Paused']
-          : c.stage === 'SCORING_OPEN' ? ['ok', 'Scoring']
-            : c.stage === 'ON_MAT' ? ['warn', 'On mat']
-              : ['idle', STAGE[c.stage] ?? String(c.stage)];
+    const [tone, state]: [Tone, string] = !c ? ['idle', t('wl_idle', 'Idle')]
+      : c.clock?.state === 'STOPPED' ? ['bad', t('wl_d_stopped', 'Stopped')]
+        : c.clock?.state === 'PAUSED' ? ['warn', t('wl_clk_PAUSED', 'Paused')]
+          : c.stage === 'SCORING_OPEN' ? ['ok', stageText(t, 'SCORING_OPEN')]
+            : c.stage === 'ON_MAT' ? ['warn', stageText(t, 'ON_MAT')]
+              : ['idle', stageText(t, c.stage)];
     return {
       ring: r.ring,
       tone,
       state,
       game: c ? `${c.gameNo} · ${c.label}` : null,
-      detail: c ? join([kindName(c.kind), c.roundName, c.formNo ? `Form ${c.formNo}` : null, `Sent ${c.seats.sent}/${c.seats.total ?? '?'}`]) : 'No game on the mat',
+      detail: c ? join([kind(c.kind, t), c.roundName, c.formNo ? t('wl_form_n', 'Form {n}', { n: c.formNo }) : null, t('wl_sent_n', 'sent {s}/{t}', { s: c.seats.sent, t: c.seats.total ?? '?' })]) : t('wl_no_game_mat', 'No game on the mat'),
       pct: r.gamesTotal ? Math.round((100 * r.gamesDone) / r.gamesTotal) : 0,
       done: r.gamesDone,
       left: r.gamesLeft,
@@ -61,9 +62,12 @@ const OUTCOME: Record<string, Tag> = {
   RELEASED: { label: 'Released', tone: 'ok' },
   WITHDRAWN: { label: 'Withdrawn', tone: 'bad' },
   NO_SHOW: { label: 'No-show', tone: 'bad' },
-  DISQUALIFIED: { label: 'DQ', tone: 'bad' },
+  DISQUALIFIED: { label: 'Disqualified', tone: 'bad' },
 };
-export const outcomeTag = (o: GameOutcome): Tag => OUTCOME[o] ?? { label: o, tone: 'idle' };
+export const outcomeTag = (o: GameOutcome, t: TextFn = fill): Tag => {
+  const x = OUTCOME[o];
+  return x ? { label: t(`stage_${o}`, x.label), tone: x.tone } : { label: o, tone: 'idle' };
+};
 
 export function winnerName(g: HistoryGame): string | null {
   if (!g.winner) return null;
@@ -76,7 +80,7 @@ export function winnerName(g: HistoryGame): string | null {
 export interface HistoryRow { gameId: string; ring?: string; no: string; title: string; sub: string; winner: string | null; tag: Tag; color: string | null; reason: string | null }
 /** The tag of a finished game: a game that was stopped and then released says so, in a warning tone. */
 export const gameTag = (g: HistoryGame, t: TextFn = fill): Tag =>
-  g.stopped && g.outcome === 'RELEASED' ? { label: t('wl_hist_stopped_tag', 'Released (game was stopped)'), tone: 'warn' } : outcomeTag(g.outcome);
+  g.stopped && g.outcome === 'RELEASED' ? { label: t('wl_hist_stopped_tag', 'Released (game was stopped)'), tone: 'warn' } : outcomeTag(g.outcome, t);
 
 /** "stopped", with the reason the operator gave after it. */
 export const stoppedWord = (g: HistoryGame, t: TextFn = fill) => t('wl_stopped_lc', 'stopped') + (g.stopReason ? `: ${g.stopReason}` : '');
@@ -102,7 +106,7 @@ export function historyRow(g: HistoryGame, t: TextFn = fill): HistoryRow {
     ring: g.ring,
     no: String(g.gameNo),
     title: g.label,
-    sub: join([cat?.text, kindName(g.kind), g.roundName, g.stopped ? stoppedWord(g, t) : null]),
+    sub: join([cat?.text, kind(g.kind, t), g.roundName, g.stopped ? stoppedWord(g, t) : null]),
     winner: winnerName(g),
     tag: gameTag(g, t),
     color: cat?.color ?? null,
@@ -134,6 +138,7 @@ const ROUND_STATE: Record<RoundState, Tag> = {
   UPCOMING: { label: 'Upcoming', tone: 'idle' },
   COMPLETED: { label: 'Completed', tone: 'ok' },
 };
+const roundTag = (st: RoundState, t: TextFn): Tag => ({ label: t(`wl_res_st_${st}`, ROUND_STATE[st].label), tone: ROUND_STATE[st].tone });
 const ORDER: RoundState[] = ['AWAITING', 'ONGOING', 'UPCOMING', 'COMPLETED'];
 const medalName = (m: string) => ({ Gold: 'Gold', Silver: 'Silver', Bronze: 'Bronze' } as Record<string, string>)[m] ?? m;
 
@@ -143,8 +148,8 @@ export function roundsView(d: RoundsList, t: TextFn = fill): RoundsView {
     games: c.games.map((g) => ({
       gameId: g.gameId,
       ring: g.ring,
-      title: join([g.roundName ?? null, `Game ${g.gameNo}`]),
-      sub: g.winner ? `Winner: ${g.winner}${g.loser ? ` · ${g.loser}` : ''}` : g.label,
+      title: join([g.roundName ?? null, `${t('game', 'Game')} ${g.gameNo}`]),
+      sub: g.winner ? t('wl_winner_is', 'Winner: {name}', { name: `${g.winner}${g.loser ? ` · ${g.loser}` : ''}` }) : g.label,
     })),
   }));
   const rounds = d.rounds.map((r): RoundLine => {
@@ -152,15 +157,15 @@ export function roundsView(d: RoundsList, t: TextFn = fill): RoundsView {
     return {
     roundId: r.roundId,
     state,
-    stateTag: ROUND_STATE[state],
+    stateTag: roundTag(state, t),
     medals: r.medals?.length ? r.medals.map((m) => `${medalName(m.medal)}: ${m.name}`).join('  ·  ') : null,
     title: `${r.category} · Round ${r.code}`,
-    sub: join([r.eventType, r.ageGroup, r.gender, `${r.scored}/${r.athletes} scored`, r.qualifyCount ? (r.byFlight ? `${r.qualifyCount} qualify: the best of each flight` : `top ${r.qualifyCount} qualify`) : null]),
+    sub: join([r.eventType, r.ageGroup, r.gender, t('wl_res_scored', '{s}/{a} scored', { s: r.scored, a: r.athletes }), r.qualifyCount ? (r.byFlight ? t('wl_res_cut_flight', '{n} qualify: the best of each flight', { n: r.qualifyCount }) : t('wl_res_cut', 'Top {n} qualify (cut line)', { n: r.qualifyCount })) : null]),
     pct: r.athletes ? Math.round((100 * r.scored) / r.athletes) : 0,
     decided: r.decided,
     };
   });
-  const groups = ORDER.map((st) => ({ state: st, title: ROUND_STATE[st].label, rounds: rounds.filter((r) => r.state === st) })).filter((g) => g.rounds.length);
+  const groups = ORDER.map((st) => ({ state: st, title: roundTag(st, t).label, rounds: rounds.filter((r) => r.state === st) })).filter((g) => g.rounds.length);
   return { pk, rounds, groups, empty: !pk.length && !rounds.length };
 }
 

@@ -125,7 +125,7 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
       <View style={[styles.foot, { backgroundColor: c.surface, borderTopColor: c.hairline }]}>
         {/* A long "next" line truncates; the mode label keeps its room. */}
         <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{sc.next ?? 'No further game'}</Txt>
-        <Txt v="overline" color={lost ? 'alertText' : 'inkMuted'} numberOfLines={1} style={{ flexShrink: 0, textAlign: 'right' }}>{lost ? 'Reconnecting…' : sc.modeLabel}</Txt>
+        <Txt v="overline" color={lost ? 'alertText' : 'inkMuted'} numberOfLines={1} style={{ flexShrink: 0, textAlign: 'right' }}>{lost ? texts.t('wl_d_reconnect', 'Reconnecting…') : sc.modeLabel}</Txt>
       </View>
     </SafeAreaView>
   );

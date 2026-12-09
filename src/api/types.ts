@@ -187,7 +187,7 @@ export interface RingState {
   plan?: PlanItem[];
 }
 /** One category of the ring plan. */
-export interface PlanItem { cat: GameCat; kind: 'PK' | 'CUTOFF' | (string & {}); first: number | string; last: number | string; left: number; total: number }
+export interface PlanItem { cat: GameCat | null; kind: 'PK' | 'CUTOFF' | (string & {}); first: number | string; last: number | string; left: number; total: number }
 
 export interface SheetKey { code: string; label: string; value: number; target?: 'ACCURACY' | 'PRESENTATION' | 'TOTAL' }
 export interface SheetItem { code: string; label: string; hint?: string; min: number; max: number; step: number }

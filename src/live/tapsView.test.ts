@@ -25,7 +25,7 @@ test('tap lines: a heading per form and athlete, one line per deduction, a total
     ['J1', 'Major (−0.3)', '1', '2', '1', 'undone'],
     ['J1', 'Minor (−0.1)', '2', '2', '0', null],
     ['J1', 'Total', '3', '4', '1', 'total'],
-    ['J1', 'Please check', '', '', '', 'muted'],
+    ['J1', 'Tapped minus undone is not the counted number: please check', '', '', '', 'muted'],
     ['score', 'J2', 'Total 8.0'],
     ['J2', 'No deductions', '0', '0', '0', null],
     ['score', 'J3', 'Total 8.0'],

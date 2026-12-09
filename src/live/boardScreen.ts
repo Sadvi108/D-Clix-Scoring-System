@@ -3,7 +3,7 @@
 // form result, the game result, a no-show / withdrawal message and the cut-off ranking, each for a
 // while. CALLUP, LIVECLOCK and RESULT hold one view. Pure, so it is tested without React.
 import type { Corner, DisplayCategory, DisplayFeed, DisplayFormScores, DisplayGame, DisplayJudge, DisplayRanking, DisplayResult } from '../api/types';
-import { clockView, fmt, fmtUp, type ClockView } from './clock';
+import { clockView, fmt, type ClockView } from './clock';
 import { fill, type TextFn } from './textFn';
 
 export interface BoardJudge { seat: string; acc: string; pres: string; accOff: boolean; presOff: boolean }
@@ -108,10 +108,7 @@ function liveClock(cur: DisplayGame, sinceMs: number, t: TextFn): { time: string
   };
   let [status, tone] = st[c.state] ?? ['', ''];
   if (cur.stage === 'ON_MAT' && c.state !== 'STOPPED') [status, tone] = [t('wl_d_ready', 'Get ready'), 'wait'];
-  // The form clock counts up from 0; red once past the planned time plus the allowance (whole seconds).
-  const elapsed = (c.elapsedMs ?? 0) + (c.running ? Math.max(0, sinceMs) : 0);
-  const over = c.overAfterSec != null && Math.floor(elapsed / 1000) > c.overAfterSec;
-  return { time: fmtUp(elapsed), over, status, tone };
+  return { time: v.text, over: v.over, status, tone };
 }
 
 function sides(cur: DisplayGame, swap: boolean, t: TextFn): BoardSide[] {
@@ -248,7 +245,7 @@ function formResult(cur: DisplayGame, sinceMs: number, t: TextFn): BoardBody {
   const one = r.athletes.length === 1 ? r.athletes[0] : null;
   const left = breakLeft(cur, sinceMs);
   const cards = blueFirst(r.athletes).map((a) =>
-    boardCard(a.corner ?? 'SOLO', one ? formN(t, r.formNo) : a.name, a.penalty ? t('wl_d_penalty', 'Penalty -{v}', { v: a.penalty }) : one ? '' : a.team ?? '', a.judges, false, r.free, a.penalty, t));
+    boardCard(a.corner ?? 'SOLO', one ? formN(t, r.formNo) : a.name, one ? '' : a.team ?? '', a.judges, false, r.free, a.penalty, t));
   const nextName = formName(cur, cur.formNo);
   return {
     kind: 'formRes', title: [one?.name, t('wl_d_formres', 'Form {n} result', { n: r.formNo }), r.name].filter(Boolean).join(' · '),
@@ -266,7 +263,7 @@ const upNext = (cur: DisplayGame | null) => (cur ? { gameNo: cur.gameNo, label: 
 export function buildBoardScreen(f: DisplayFeed, sinceMs: number, hold = HOLD, t: TextFn = fill): BoardScreen {
   const nextLine = (n: Parameters<typeof nextLineT>[1]) => nextLineT(t, n);
   const cur = f.current;
-  const modeLabel = MODE[f.mode] ?? String(f.mode);
+  const modeLabel = t(`mode_${f.mode}`, MODE[f.mode] ?? String(f.mode));
   const base = (h: BoardScreen['header'], body: BoardBody, next = nextLine(f.next), sc = ''): BoardScreen =>
     ({ header: h, body, next, modeLabel, scene: sc, ticking: body.kind === 'live' ? !!body.time : body.kind === 'boards' ? body.time != null : body.kind === 'formRes' && body.time != null });
   const curHeader = (result = false) => header(f, cur?.gameNo, cur?.roundName, cur?.category, result);
