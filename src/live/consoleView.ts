@@ -118,7 +118,8 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
       actions.pause = { label: t('wl_pause', 'Pause') };
       actions.stop = { label: t('wl_stop_game', 'Stop game') };
     }
-    if (pk && allSent && !tcPending) actions.declare = { label: t('wl_declare_ok', 'Declare winner') };
+    // The panel draws one "Declare {name}" button per athlete (wl_declare), so this label is not shown.
+    if (pk && allSent && !tcPending) actions.declare = { label: '' };
     if (allSent && tcPending) actions.timewarn = { label: t('wl_time_answer', 'Time warning: answer') };
     if (!pk && allSent && !tcPending && cur.tie !== 'OPEN') actions.release = { label: t('wl_release_result', 'Release result') };
     if (pk && cur.stage !== 'RELEASED') actions.walkover = { label: t('wl_walkover', 'Walkover') };

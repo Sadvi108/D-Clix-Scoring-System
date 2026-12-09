@@ -65,8 +65,9 @@ export function Icon({ name, size = 20, color, stroke = 2 }: { name: IconName; s
 
 // ---------- Button ----------
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'chung' | 'hong' | 'danger';
-export function Button({ label, icon, variant = 'primary', size = 'md', disabled, onPress, block, style, accessibilityLabel }: {
+export function Button({ label, icon, variant = 'primary', size = 'md', disabled, onPress, block, style, accessibilityLabel, lines = 1 }: {
   label?: string; icon?: IconName; variant?: ButtonVariant; size?: 'md' | 'lg'; disabled?: boolean; onPress?: () => void; block?: boolean; style?: StyleProp<ViewStyle>; accessibilityLabel?: string;
+  /** Label lines; more than 1 lets a long (translated) label wrap instead of being cut off. */ lines?: number;
 }) {
   const { c } = useTheme();
   const map: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
@@ -95,7 +96,7 @@ export function Button({ label, icon, variant = 'primary', size = 'md', disabled
       ]}
     >
       {icon ? <Icon name={icon} size={size === 'lg' ? 22 : 18} color={s.fg} /> : null}
-      {label ? <Text style={[type.label, { color: s.fg, fontSize: size === 'lg' ? 17 : 15 }]} numberOfLines={1}>{label}</Text> : null}
+      {label ? <Text style={[type.label, { color: s.fg, fontSize: size === 'lg' ? 17 : 15 }, lines > 1 && { flexShrink: 1, textAlign: 'center' }]} numberOfLines={lines}>{label}</Text> : null}
     </Pressable>
   );
 }

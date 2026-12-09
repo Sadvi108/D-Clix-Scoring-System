@@ -291,7 +291,7 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, o
         <View style={styles.cols}>
           {([['BLUE', blue], ['RED', red]] as const).map(([corner, a]) => (
             <Button key={corner} variant={corner === 'BLUE' ? 'chung' : 'hong'} size="lg" disabled={busy || !a}
-              label={`Declare ${a?.name ?? corner}${v.declare?.suggested === corner ? ' ★' : ''}`} onPress={() => declare(corner)} style={{ flex: 1, minWidth: 200 }} />
+              label={`${texts.t('wl_declare', 'Declare {name}', { name: a?.name ?? corner })}${v.declare?.suggested === corner ? ' ★' : ''}`} onPress={() => declare(corner)} style={{ flex: 1, minWidth: 200 }} />
           ))}
         </View>
         </>

@@ -6,12 +6,13 @@ import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { Icon, Txt } from './primitives';
 
-export function CenterSheet({ title, subtitle, onClose, children, width = 520 }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; width?: number }) {
+export function CenterSheet({ title, subtitle, onClose, onScrim, children, width = 520 }: { title: string; subtitle?: string; onClose: () => void;
+  /** A tap beside the card; `onClose` when left out. */ onScrim?: () => void; children: ReactNode; width?: number }) {
   const { c } = useTheme();
   const { height } = useWindowDimensions();
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onScrim ?? onClose} accessibilityLabel="Close" />
       {/* The reason box sits right above OK: the card moves up with the keyboard so OK stays visible. */}
       <KeyboardAvoidingView style={StyleSheet.absoluteFill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none">
       <View style={styles.wrap} pointerEvents="box-none">
