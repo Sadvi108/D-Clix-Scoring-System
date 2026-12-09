@@ -147,7 +147,7 @@ export function ScoreSummary({ accuracy, presentation, deduction, compact, align
   );
 }
 
-export type SendState = 'incomplete' | 'ready' | 'confirm' | 'sending' | 'sent' | 'failed' | 'paused' | 'waiting';
+export type SendState = 'incomplete' | 'ready' | 'confirm' | 'sending' | 'sent' | 'failed' | 'paused' | 'waiting' | 'afterStop';
 const SEND: Record<SendState, { label: string; icon: IconName; off?: boolean }> = {
   incomplete: { label: 'Score every item to submit', icon: 'pencil', off: true },
   ready: { label: 'Submit', icon: 'send' },
@@ -157,6 +157,7 @@ const SEND: Record<SendState, { label: string; icon: IconName; off?: boolean }> 
   failed: { label: 'Not submitted — tap to retry', icon: 'alert' },
   paused: { label: 'Paused · scoring locked', icon: 'pause', off: true },
   waiting: { label: 'Waiting for the operator', icon: 'clock', off: true },
+  afterStop: { label: 'You can submit after the operator stops the timer.', icon: 'clock', off: true },
 };
 
 export function SendButton({ state, label, detail, onPress, compact, style }: { state: SendState; label?: string; detail?: string | null; onPress?: () => void; compact?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -171,6 +172,7 @@ export function SendButton({ state, label, detail, onPress, compact, style }: { 
     failed: { bg: c.alertSoft, fg: c.alertText, border: c.alert, dashed: false },
     paused: { bg: c.surfaceRaised, fg: c.inkMuted, border: c.controlBorder, dashed: true },
     waiting: { bg: c.surfaceRaised, fg: c.inkMuted, border: c.controlBorder, dashed: true },
+    afterStop: { bg: c.surfaceRaised, fg: c.inkMuted, border: c.controlBorder, dashed: true },
   }[state];
   return (
     <Pressable

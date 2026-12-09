@@ -94,9 +94,11 @@ export function createOutbox(o: {
         emit({ kind: 'rejected', job: tried, code: err.code, message: err.message });
         continue;
       }
+      // Report first: while the job is still queued the judge screen stays locked ("sending"), so
+      // there is no moment (the storage write below) where it looks unsent and opens again.
+      emit({ kind: 'sent', job, receipt });
       store.set((s) => ({ jobs: s.jobs.filter((j) => j.id !== job.id) }));
       await persistQuietly();
-      emit({ kind: 'sent', job, receipt });
     }
     return false;
   }

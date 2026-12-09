@@ -64,7 +64,7 @@ test('locked when not open, sent or queued; notices explain why', () => {
   assert.equal(wait.locked, true);
   assert.equal(wait.notice?.text, 'Waiting for the operator to start…');
   assert.equal(buildJudgeView(input({ ...pkCurrent, scoringOpen: false, waiting: 'PAUSED' })).notice?.icon, 'pause');
-  assert.equal(buildJudgeView(input({ ...pkCurrent, scoringOpen: false, waiting: 'STOPPED' })).notice?.text, 'Game stopped by the operator. Scoring is closed.');
+  assert.equal(buildJudgeView(input({ ...pkCurrent, scoringOpen: false, waiting: 'STOPPED' })).notice?.text, 'Game stopped by the operator.');
   const sent = buildJudgeView(input({ ...pkCurrent, my: { sent: true } }));
   assert.equal(sent.locked, true);
   assert.equal(sent.notice?.icon, 'check');
@@ -171,4 +171,68 @@ test('a closed athlete (out of the form, or sent by this judge) is locked and no
   assert.equal(v.chung?.closed, null);
   assert.ok(Object.values(v.hong!.can).every((x) => x === false));
   assert.equal(v.missing, buildJudgeView(input({ ...pkCurrent, athletes: pkCurrent.athletes.filter((a) => a.corner !== 'RED') }, { sheet: recognizedSheet })).missing);
+});
+
+// Phases (portal Dec 2026): accuracy / technical while the timer runs, presentation after Stop.
+const keyT = (k: string) => `[${k}]`;
+const stoppedClock = { state: 'STOPPED' as const, running: false, remainingMs: null, elapsedMs: 75000 };
+
+test('ACCURACY phase: only accuracy / technical open, Submit waits for Stop', () => {
+  const v = buildJudgeView(input({ ...pkCurrent, phase: 'ACCURACY' }, { t: keyT }, { BLUE: full, RED: full }));
+  assert.equal(v.phase, 'ACCURACY');
+  assert.equal(v.locked, false);
+  assert.equal(v.accLocked, false);
+  assert.equal(v.presLocked, true);
+  assert.equal(v.sendState, 'afterStop');
+  assert.deepEqual(v.notice, { icon: 'clock', text: '[wl_phase_acc]' });
+  assert.equal(v.chung?.can.ACC_01, true);
+});
+
+test('PRESENTATION phase after Stop: scoring stays open for presentation only', () => {
+  const cur: Current = { ...pkCurrent, phase: 'PRESENTATION', scoringOpen: true, clock: stoppedClock };
+  const v = buildJudgeView(input(cur, { t: keyT }, { BLUE: full, RED: full }));
+  assert.equal(v.locked, false);
+  assert.equal(v.accLocked, true);
+  assert.equal(v.presLocked, false);
+  assert.equal(v.sendState, 'ready');
+  assert.deepEqual(v.notice, { icon: 'check', text: '[wl_phase_pres]' });
+  for (const s of [v.chung, v.hong]) assert.ok(Object.values(s!.can).every((x) => x === false));
+  assert.equal(buildJudgeView(input(cur, { t: keyT })).sendState, 'incomplete');
+});
+
+test('no phase (older server): a stopped clock still closes scoring', () => {
+  const v = buildJudgeView(input({ ...pkCurrent, clock: stoppedClock }, { t: keyT }, { BLUE: full, RED: full }));
+  assert.equal(v.phase, null);
+  assert.equal(v.locked, true);
+  assert.equal(v.accLocked, true);
+  assert.equal(v.presLocked, true);
+  assert.equal(v.sendState, 'waiting');
+  assert.deepEqual(v.notice, { icon: 'pause', text: '[wl_stopped]' });
+  const open = buildJudgeView(input(pkCurrent, { t: keyT }, { BLUE: full, RED: full }));
+  assert.deepEqual([open.locked, open.accLocked, open.presLocked, open.sendState, open.notice], [false, false, false, 'ready', null]);
+});
+
+test('this tablet already sent this form: locked even before the server shows it', () => {
+  const v = buildJudgeView(input({ ...pkCurrent, phase: 'PRESENTATION', clock: stoppedClock, my: { sent: false } }, { t: keyT, sentLatch: true }, { BLUE: full, RED: full }));
+  assert.equal(v.sendState, 'sent');
+  assert.equal(v.locked, true);
+  assert.equal(v.accLocked, true);
+  assert.equal(v.presLocked, true);
+  assert.deepEqual(v.notice, { icon: 'check', text: '[wl_sent_wait]' });
+});
+
+test('notices use the server texts', () => {
+  assert.deepEqual(buildJudgeView(input({ ...pkCurrent, waiting: 'PAUSED' }, { t: keyT })).notice, { icon: 'pause', text: '[wl_paused]' });
+  assert.equal(buildJudgeView(input({ ...pkCurrent, phase: 'ACCURACY', clock: { ...stoppedClock, state: 'PAUSED' } }, { t: keyT })).notice?.text, '[wl_paused]');
+  assert.equal(buildJudgeView(input({ ...pkCurrent, scoringOpen: false, stage: 'ON_MAT' }, { t: keyT })).notice?.text, '[wl_wait_start]');
+  assert.equal(buildJudgeView(input({ ...pkCurrent, scoringOpen: false, stage: 'SCORING_CLOSED' }, { t: keyT })).notice?.text, '[wl_not_open]');
+  assert.equal(buildJudgeView(input({ ...pkCurrent, method: 'OTHER' }, { t: keyT })).notice?.text, '[wl_other_method]');
+  assert.equal(buildJudgeView(input({ ...pkCurrent, method: 'OTHER' })).notice?.text, 'Game 101 is scored another way');
+});
+
+test('ACCURACY phase: an earlier refusal does not offer a retry (no submit until Stop)', () => {
+  const ev: OutboxEvent = { kind: 'rejected', job: { id: 'x', ring: 'A', gameId: 'g-101', formNo: 1, scores: [], clientTime: '', tries: 1 }, code: 'SCORING_LOCKED', message: 'Not now' };
+  const v = buildJudgeView(input({ ...pkCurrent, phase: 'ACCURACY' }, { lastEvent: ev }, { BLUE: full, RED: full }));
+  assert.equal(v.sendState, 'afterStop');
+  assert.equal(v.sendError, null);
 });

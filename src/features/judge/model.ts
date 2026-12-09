@@ -38,17 +38,23 @@ export function makeModel(o: {
   latest?: () => JudgeModel;
 }): JudgeModel {
   const corner = (sd: Side): Corner | null => o.view[sd]?.corner ?? null;
-  const act = (sd: Side, fn: (c: LocalCtx, cn: Corner) => void) => {
+  // Section 0 (deductions, Freestyle technical) opens while the timer runs, section 1 (presentation)
+  // after Stop; nothing once sent (portal Dec 2026, judgeLocked / secBlocked). The screens disable
+  // the controls too, but a grid or the USB keypad may still call in after the view changed.
+  const shut = (sec: 0 | 1) => o.view.locked || (sec === 0 ? !!o.view.accLocked : !!o.view.presLocked);
+  const act = (sd: Side, sec: 0 | 1, fn: (c: LocalCtx, cn: Corner) => void) => {
     const cn = corner(sd);
-    if (!o.ctx || !cn || o.view.locked || o.view[sd]?.closed) return;
+    if (!o.ctx || !cn || shut(sec) || o.view[sd]?.closed) return;
     fn(o.ctx, cn);
   };
-  const canSend = () => o.view.sendState === 'ready' || o.view.sendState === 'failed';
+  const codesOf = (sec: 0 | 1) => (o.sheet?.sections[sec]?.items ?? []).map((it) => it.code);
+  // The server takes a send only after Stop (phase PRESENTATION).
+  const canSend = () => (o.view.sendState === 'ready' || o.view.sendState === 'failed') && o.view.phase !== 'ACCURACY';
   const t = o.t ?? fill;
-  const undo = (sd: Side, code: string) => act(sd, (c, cn) => o.local.undo(c, cn, code));
+  const undo = (sd: Side, code: string) => act(sd, 0, (c, cn) => o.local.undo(c, cn, code));
   const askUndo = (sd: Side, code: string) => {
     const s = o.view[sd];
-    if (!s || o.view.locked || s.closed || !((s.local.ded[code] ?? 0) > 0)) return; // nothing counted: nothing to ask
+    if (!s || shut(0) || s.closed || !((s.local.ded[code] ?? 0) > 0)) return; // nothing counted: nothing to ask
     if (!o.ask) { undo(sd, code); return; }
     const k = o.sheet?.sections[0]?.keys.find((x) => x.code === code);
     const label = k?.label ?? code;
@@ -65,10 +71,17 @@ export function makeModel(o: {
     view: o.view,
     sheet: o.sheet,
     confirming: o.confirming,
-    tap: (sd, code) => act(sd, (c, cn) => o.local.tap(c, cn, code)),
+    tap: (sd, code) => act(sd, 0, (c, cn) => o.local.tap(c, cn, code)),
     undo,
     askUndo,
-    setItems: (sd, items) => act(sd, (c, cn) => o.local.setItems(c, cn, items)),
+    // A grid may hold both sections (Freestyle): keep the values of the open section only.
+    setItems: (sd, items) => {
+      const open = ([0, 1] as const).filter((sec) => !shut(sec));
+      const codes = new Set(open.flatMap(codesOf));
+      const keep = Object.fromEntries(Object.entries(items).filter(([k]) => codes.has(k)));
+      if (!open.length || Object.keys(keep).length === 0) return;
+      act(sd, open[0], (c, cn) => o.local.setItems(c, cn, keep));
+    },
     pressSend: () => { if (canSend()) o.setConfirming(true); },
     confirmSend: () => { o.setConfirming(false); if (canSend()) o.onSend(); },
     cancelSend: () => o.setConfirming(false),

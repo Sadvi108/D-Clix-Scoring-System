@@ -219,3 +219,17 @@ test('canSend false keeps a job queued without sending; the others still go, in 
   assert.deepEqual(sends, ['id-2', 'id-1']);
   assert.equal(outbox.count(), 0);
 });
+
+test('sent is reported before the job leaves the queue (the judge screen never looks unsent in between)', async () => {
+  const jobsAtEvent: number[] = [];
+  const outbox = createOutbox({
+    kv: memoryKV(),
+    send: async () => receipt(),
+    uuid: () => 'id-1',
+    now: () => new Date('2026-11-25T08:00:00Z'),
+    onEvent: () => jobsAtEvent.push(outbox.store.get().jobs.length),
+  });
+  await outbox.add(job);
+  assert.deepEqual(jobsAtEvent, [1]);
+  assert.equal(outbox.count(), 0);
+});
