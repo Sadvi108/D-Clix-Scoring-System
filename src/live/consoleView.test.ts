@@ -68,7 +68,7 @@ test('queue, header and review need', () => {
   assert.equal(v.category, 'RECOGNIZED INDIVIDUAL WANITA · Cadet · Female');
   assert.equal(v.round, 'FINAL');
   assert.equal(v.formName, 'Freestyle Poomsae');
-  assert.equal(v.clock.text, '1:10');
+  assert.equal(v.clock.text, '0:20');
   assert.equal(needsReview(opState(cutoffOpCurrent).current!), true);
   assert.equal(needsReview({ ...cutoffOpCurrent, stage: 'QUEUED' }), false);
   assert.equal(needsReview({ ...cutoffOpCurrent, stage: 'QUEUED', clock: { state: 'STOPPED', running: false, remainingMs: 0, elapsedMs: 1 } }), true);

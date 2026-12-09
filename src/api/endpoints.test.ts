@@ -54,7 +54,7 @@ test('console endpoints: paths, methods and confirmed bodies', async () => {
   await api.start('g-1', 2);
   await api.pause('g-1');
   await api.resume('g-1');
-  await api.stop('g-1', 'Injury');
+  await api.stop('g-1');
   await api.release('g-1', '');
   await api.declare('g-1', 'RED', 'Override');
   await api.walkover('g-1', 'BLUE', 'NO_SHOW', '');
@@ -83,7 +83,7 @@ test('console endpoints: paths, methods and confirmed bodies', async () => {
   ]);
   assert.deepEqual(calls[0].body, {});
   assert.deepEqual(calls[1].body, { formNo: 2 });
-  assert.deepEqual(calls[4].body, { confirmed: true, reason: 'Injury' });
+  assert.deepEqual(calls[4].body, { confirmed: true });
   assert.deepEqual(calls[6].body, { winner: 'RED', confirmed: true, reason: 'Override' });
   assert.deepEqual(calls[7].body, { absent: 'BLUE', kind: 'NO_SHOW', confirmed: true, reason: '' });
   assert.deepEqual(calls[8].body, { choice: 'WINNER', winnerEntryId: 7, confirmed: true, reason: '' });
@@ -117,4 +117,19 @@ test('chief, results and display endpoints', async () => {
     'GET /display/k3j%2Fx',
   ]);
   assert.deepEqual(calls[7].body, { confirmed: true });
+});
+
+test('stop sends no reason; continue and time decision paths and bodies', async () => {
+  const { api, calls } = recorder();
+  await api.stop('g-1');
+  await api.continueClock('g-1');
+  await api.timeDecision('g-1', 'APPLY');
+  await api.timeDecision('g-1', 'WAIVE', 'Late start');
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    'POST /games/g-1/stop', 'POST /games/g-1/continue', 'POST /games/g-1/time-decision', 'POST /games/g-1/time-decision',
+  ]);
+  assert.deepEqual(calls[0].body, { confirmed: true });
+  assert.deepEqual(calls[1].body, { confirmed: true });
+  assert.deepEqual(calls[2].body, { decision: 'APPLY' });
+  assert.deepEqual(calls[3].body, { decision: 'WAIVE', reason: 'Late start' });
 });

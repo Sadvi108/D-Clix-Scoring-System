@@ -318,7 +318,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
           okLabel="Stop game"
           danger
           onClose={() => setStopping(null)}
-          onConfirm={(reason) => { const id = stopping; setStopping(null); void run('Stop', () => api.stop(id, reason), 'Game stopped'); }}
+          onConfirm={() => { const id = stopping; setStopping(null); void run('Stop', () => api.stop(id), 'Game stopped'); }}
         />
       ) : null}
     </SafeAreaView>
@@ -355,6 +355,7 @@ function BoutPanel({ v, wide, tags, children }: { v: ConsoleView; wide: boolean;
         <View style={{ alignItems: 'center', gap: 6, minWidth: 200 }}>
           <Txt v="scoreHero" color={v.clock.over ? 'alertText' : v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: 52, lineHeight: 52 }} accessibilityRole="timer">{v.clock.text}</Txt>
           {v.clock.label ? <Txt v="overline" color="inkMuted">{v.clock.label}</Txt> : null}
+          {v.clock.limit ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{v.clock.limit}</Txt> : null}
           <Txt v="overline">{v.formName ? `${v.formName} · ` : ''}F{v.formNo}/{v.formCount}</Txt>
           {tags.length ? <Txt v="overline" color="goldText">{tags.join(' · ')}</Txt> : null}
           {children}

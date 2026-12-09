@@ -55,6 +55,22 @@ export interface Athlete {
 }
 export interface GameForm { formNo: number; name: string; status?: string }
 export interface ClockBreak { kind: string; remainingMs: number | null }
+/** Which part a judge scores now when the server splits the form (portal Dec 2026). */
+export type ScorePhase = 'ACCURACY' | 'PRESENTATION';
+/** The operator's time check after Stop: how the form time compares with the limits. */
+export interface TimeCheck {
+  result: 'OVER' | 'UNDER' | 'OK' | 'NO_TIME' | (string & {});
+  elapsedSec: number;
+  overAfterSec?: number | null;
+  underBelowSec?: number | null;
+  plannedSec?: number | null;
+  allowanceSec?: number | null;
+  /** APPLY or WAIVE once the operator has decided. */
+  decision?: string | null;
+  /** The operator still has to decide. */
+  pending: boolean;
+  penalty?: { code: string; label: string; value: string } | null;
+}
 export interface Clock {
   state: 'READY' | 'RUNNING' | 'PAUSED' | 'STOPPED' | 'BREAK' | (string & {});
   running: boolean;
@@ -62,6 +78,12 @@ export interface Clock {
   elapsedMs: number;
   break?: ClockBreak | null;
   plannedSec?: number | null;
+  /** Seconds allowed on top of the form time before it counts as over (portal Dec 2026). */
+  allowanceSec?: number | null;
+  /** planned + allowance: over this many whole seconds the form is too long. */
+  overAfterSec?: number | null;
+  /** Under this many whole seconds the form is too short. */
+  underBelowSec?: number | null;
   timeUp?: boolean;
 }
 /** One athlete's figures as the ring state carries them (seat drafts and sent scores). */
@@ -93,6 +115,10 @@ export interface Current {
   forms: GameForm[];
   formNo: number | null;
   clock: Clock | null;
+  /** The part being scored; the other part is locked for judges. */
+  phase?: ScorePhase | null;
+  /** Set after Stop, until the operator has decided. */
+  timeCheck?: TimeCheck | null;
   /** Judge only. */
   my?: { sent: boolean; locked?: boolean; draft?: ScoreEntry[]; /** Corners this judge has already sent. */ sentCorners?: Corner[] };
   /** Operator and chief only. */
@@ -286,7 +312,9 @@ export interface ShortLink { code: string; url: string }
 export interface DayRing { ring: string; toPlay: number; held: number; inProgress: number; ties: number; seats: number; cancelled?: number }
 export interface DayMedal { category?: string | null; eventType?: string | null; ageGroup?: string | null; gender?: string | null; Gold?: { name: string; team?: string | null }[]; Silver?: { name: string; team?: string | null }[]; Bronze?: { name: string; team?: string | null }[] }
 export interface DayReport { date?: string; rings: DayRing[]; rounds: { awaiting?: string[]; ties?: string[]; ongoing?: string[]; noMedal?: string[] }; medals: DayMedal[] }
-export interface ActionResult { outcome?: string; stage?: Stage; gameId?: string; version?: number; winner?: Corner; message?: string; penaltyId?: number }
+export interface ActionResult { outcome?: string; stage?: Stage; gameId?: string; version?: number; winner?: Corner; message?: string; penaltyId?: number;
+  /** The part and time check after the action, when it changed them. */
+  current?: { phase?: ScorePhase | null; timeCheck?: TimeCheck | null } | null }
 export interface DisplayLink { ring: string; displayKey?: string; key?: string }
 
 // ---- Chief: all rings, history, rounds, results (Plan 4) ----

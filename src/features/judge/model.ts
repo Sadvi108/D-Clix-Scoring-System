@@ -4,6 +4,7 @@ import type { Corner, Sheet, SheetItem, SheetKey } from '@/api/types';
 import type { JudgeLocal, LocalCtx } from '@/live/judgeLocal';
 import type { JudgeView, Side } from '@/live/judgeView';
 import type { Local } from '@/live/sheetCalc';
+import { fill, type TextFn } from '@/live/textFn';
 import type { GridRow } from '@/ui/scoreGrid';
 
 export interface JudgeModel {
@@ -32,7 +33,7 @@ export function makeModel(o: {
   /** Yes/no question; without it the undo happens at once (tests). */
   ask?: (q: { title: string; message: string; ok: string; cancel: string; destructive: boolean }) => Promise<boolean>;
   /** Server text for a key, else the English fallback with `{name}` filled. */
-  t?: (key: string, fallback: string, params?: Record<string, string | number>) => string;
+  t?: TextFn;
   /** The model of the latest render: the answer may come after the game changed (e.g. locked). */
   latest?: () => JudgeModel;
 }): JudgeModel {
@@ -73,12 +74,6 @@ export function makeModel(o: {
     cancelSend: () => o.setConfirming(false),
   };
   return model;
-}
-
-function fill(_key: string, fallback: string, params?: Record<string, string | number>) {
-  let s = fallback;
-  if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
-  return s;
 }
 
 export const toTenths = (v: number | undefined | null) => (v == null ? null : Math.round(v * 10));

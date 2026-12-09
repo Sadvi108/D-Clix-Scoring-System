@@ -29,7 +29,7 @@ test('auto: scoring shows the live clock with the form line; call-up shows "Get 
   assert.equal(s.scene, 'play');
   assert.equal(s.body.kind, 'live');
   if (s.body.kind !== 'live') return;
-  assert.deepEqual([s.body.time, s.body.status, s.body.formLine], ['1:05', 'Scoring', 'Freestyle Poomsae · form 1/2']);
+  assert.deepEqual([s.body.time, s.body.status, s.body.formLine], ['0:25', 'Scoring', 'Freestyle Poomsae · form 1/2']);
   assert.equal(s.header.category, 'POOMSAE INDIVIDUAL · Junior · Male · RECOGNIZED INDIVIDUAL');
   assert.equal(s.next, 'Next: 4 NEXT ONE');
   const call = buildBoardScreen(feed({ mode: 'CALLUP' }), 0);

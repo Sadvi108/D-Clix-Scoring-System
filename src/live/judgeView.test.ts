@@ -93,7 +93,7 @@ test('header fields: game, ring, seat, category, round, form and next games', ()
   assert.equal(v.round, 'Round of 16');
   assert.deepEqual([v.formNo, v.formCount, v.formName], [2, 2, 'Taegeuk 8']);
   assert.deepEqual(v.next, [{ gameNo: '102', label: 'Kang vs Silva' }]);
-  assert.equal(v.clock.text, '1:00');
+  assert.equal(v.clock.text, '0:30');
 });
 
 const sentEv: OutboxEvent = {

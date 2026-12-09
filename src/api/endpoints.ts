@@ -40,7 +40,12 @@ export function makeEndpoints(req: Request) {
     start: (gameId: string, formNo?: number) => req<ActionResult>('POST', `/games/${id(gameId)}/start`, formNo ? { formNo } : {}),
     pause: (gameId: string, reason?: string) => req<ActionResult>('POST', `/games/${id(gameId)}/pause`, reason ? { reason } : {}),
     resume: (gameId: string, reason?: string) => req<ActionResult>('POST', `/games/${id(gameId)}/resume`, reason ? { reason } : {}),
-    stop: (gameId: string, reason: string) => req<ActionResult>('POST', `/games/${id(gameId)}/stop`, { confirmed: true, reason }),
+    stop: (gameId: string) => req<ActionResult>('POST', `/games/${id(gameId)}/stop`, { confirmed: true }),
+    /** Back to the form after a stop (portal Dec 2026). */
+    continueClock: (gameId: string) => req<ActionResult>('POST', `/games/${id(gameId)}/continue`, { confirmed: true }),
+    /** Apply or waive the time penalty after the stop. */
+    timeDecision: (gameId: string, decision: 'APPLY' | 'WAIVE', reason?: string) =>
+      req<ActionResult>('POST', `/games/${id(gameId)}/time-decision`, reason ? { decision, reason } : { decision }),
     release: (gameId: string, reason: string) => req<ActionResult>('POST', `/games/${id(gameId)}/release`, { confirmed: true, reason }),
     declare: (gameId: string, winner: 'BLUE' | 'RED', reason: string) =>
       req<ActionResult>('POST', `/games/${id(gameId)}/declare`, { winner, confirmed: true, reason }),
