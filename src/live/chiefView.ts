@@ -1,7 +1,8 @@
 // What the chief screens show, from /rings/overview, /history, /rounds and /rounds/{id}/results.
 // Same rules as the web app (live.php allRingsHtml, historyHtml, resultsHtml). Pure, tested without React.
-import type { AuditItem, GameOutcome, HistoryGame, RingsOverview, Role, RoundResults, RoundsList } from '../api/types';
+import type { AuditItem, GameOutcome, HistoryAthlete, HistoryGame, RingsOverview, Role, RoundResults, RoundsList } from '../api/types';
 import { catOf } from './queueView';
+import { fill, type TextFn } from './textFn';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle';
 export interface Tag { label: string; tone: Tone }
@@ -73,18 +74,39 @@ export function winnerName(g: HistoryGame): string | null {
 }
 
 export interface HistoryRow { gameId: string; ring?: string; no: string; title: string; sub: string; winner: string | null; tag: Tag; color: string | null; reason: string | null }
-export function historyRow(g: HistoryGame): HistoryRow {
+/** The tag of a finished game: a game that was stopped and then released says so, in a warning tone. */
+export const gameTag = (g: HistoryGame, t: TextFn = fill): Tag =>
+  g.stopped && g.outcome === 'RELEASED' ? { label: t('wl_hist_stopped_tag', 'Released (game was stopped)'), tone: 'warn' } : outcomeTag(g.outcome);
+
+/** "stopped", with the reason the operator gave after it. */
+export const stoppedWord = (g: HistoryGame, t: TextFn = fill) => t('wl_stopped_lc', 'stopped') + (g.stopReason ? `: ${g.stopReason}` : '');
+
+/** The reason line of the game detail: the withdraw / no-show reason, or what is known about the stop. */
+export function gameReason(g: HistoryGame, t: TextFn = fill): string | null {
+  if (g.reason) return t('wl_hist_reason', 'Reason: {r}', { r: g.reason });
+  if (!g.stopped) return null;
+  const base = g.stopReason ? t('wl_hist_stopped', 'Game was stopped: {r}.', { r: g.stopReason }) : t('wl_hist_stopped_nr', 'Game was stopped.');
+  return g.stopNoScore ? `${base} ${t('wl_hist_stopped_ns', 'The stopped athlete has no score or rank.')}` : base;
+}
+
+/** An athlete's figure in the game detail; in a stopped game an athlete without a result has no score. */
+export function athleteFigure(g: HistoryGame, a: HistoryAthlete, t: TextFn = fill): { total: string; rank: string | null } {
+  if (a.result) return { total: a.result.total ?? '—', rank: a.result.rank != null ? `${t('res_rank', 'Rank')} ${a.result.rank}` : null };
+  return { total: '—', rank: g.stopped ? t('wl_hist_noscore', 'No score (game stopped)') : null };
+}
+
+export function historyRow(g: HistoryGame, t: TextFn = fill): HistoryRow {
   const cat = catOf(g.cat);
   return {
     gameId: g.gameId,
     ring: g.ring,
     no: String(g.gameNo),
     title: g.label,
-    sub: join([cat?.text, kindName(g.kind), g.roundName, g.stopped ? 'stopped' : null]),
+    sub: join([cat?.text, kindName(g.kind), g.roundName, g.stopped ? stoppedWord(g, t) : null]),
     winner: winnerName(g),
-    tag: outcomeTag(g.outcome),
+    tag: gameTag(g, t),
     color: cat?.color ?? null,
-    reason: g.reason ? `Reason: ${g.reason}` : null,
+    reason: g.reason ? t('wl_hist_reason', 'Reason: {r}', { r: g.reason }) : null,
   };
 }
 
@@ -115,9 +137,9 @@ const ROUND_STATE: Record<RoundState, Tag> = {
 const ORDER: RoundState[] = ['AWAITING', 'ONGOING', 'UPCOMING', 'COMPLETED'];
 const medalName = (m: string) => ({ Gold: 'Gold', Silver: 'Silver', Bronze: 'Bronze' } as Record<string, string>)[m] ?? m;
 
-export function roundsView(d: RoundsList): RoundsView {
+export function roundsView(d: RoundsList, t: TextFn = fill): RoundsView {
   const pk = (d.pk ?? []).map((c) => ({
-    title: join([c.eventType, c.ageGroup, c.gender, c.category]),
+    title: join([c.eventType, c.ageGroup, c.gender, c.category]) + (c.toPlay ? ` · ${t('wl_res_pk_left', '{n} games to play', { n: c.toPlay })}` : ''),
     games: c.games.map((g) => ({
       gameId: g.gameId,
       ring: g.ring,

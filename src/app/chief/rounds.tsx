@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChiefShell } from '@/features/chief/ChiefShell';
 import { ToneTag } from '@/features/chief/ToneTag';
-import { api } from '@/live';
+import { api, texts, useTexts } from '@/live';
 import { roundsView } from '@/live/chiefView';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
@@ -17,10 +17,11 @@ export default function Rounds() {
 }
 
 function List() {
+  useTexts();
   const router = useRouter();
   const { c } = useTheme();
   const { data, error } = usePolled(() => api.rounds(), 5000, []);
-  const v = data ? roundsView(data) : null;
+  const v = data ? roundsView(data, texts.t) : null;
   const row = (key: string, title: string, sub: string, onPress: () => void, right?: React.ReactNode, pct?: number) => (
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={onPress}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surfaceRaised : c.surface, borderColor: c.hairline }]}>

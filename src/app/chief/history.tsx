@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { ChiefShell } from '@/features/chief/ChiefShell';
-import { api, useSession } from '@/live';
+import { api, texts, useSession, useTexts } from '@/live';
 import { ToneTag } from '@/features/chief/ToneTag';
 import { historyRow } from '@/live/chiefView';
 import { usePolled } from '@/live/usePolled';
@@ -22,6 +22,7 @@ function List() {
   const { width } = useWindowDimensions();
   const wide = width >= 700;
   const p = useSession().profile;
+  useTexts();
   const params = useLocalSearchParams<{ ring?: string }>();
   const [ring, setRing] = useState<string | undefined>(params.ring ?? p?.ring ?? undefined);
   const [typed, setTyped] = useState('');
@@ -34,7 +35,7 @@ function List() {
   }, 10000, [ring, q]);
   // After a ring switch the old list stays until the new one arrives: do not show it as the new ring.
   const stale = !!data && !!ring && data.ring.toUpperCase() !== ring.toUpperCase();
-  const rows = data?.games.map(historyRow) ?? [];
+  const rows = data?.games.map((g) => historyRow(g, texts.t)) ?? [];
 
   return (
     <>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { historyDetail, historyList, overview, results, roundsList } from './__fixtures__/chief';
 import type { HistoryGame } from '../api/types';
-import { auditLines, canUndoOutcome, historyRow, outcomeTag, overviewCards, resultsView, roundsView, winnerName } from './chiefView';
+import { athleteFigure, auditLines, canUndoOutcome, gameReason, gameTag, historyRow, outcomeTag, overviewCards, resultsView, roundsView, winnerName } from './chiefView';
 
 test('ring cards: state, game line, progress, people', () => {
   const [a, d, e] = overviewCards(overview, 'D');
@@ -21,10 +21,11 @@ test('ring card: stopped clock wins over stage; other stages by name', () => {
 });
 
 test('history rows and outcome tags', () => {
-  const [pk, ns, st] = historyList.games.map(historyRow);
+  const [pk, ns, st] = historyList.games.map((g) => historyRow(g));
   assert.deepEqual([pk.no, pk.title, pk.sub, pk.winner, pk.tag.label, pk.tag.tone], ['12', 'SAMPLE BLUE vs SAMPLE RED', 'PK · Semi Final', 'SAMPLE BLUE', 'Released', 'ok']);
   assert.deepEqual([ns.tag.label, ns.tag.tone, ns.winner], ['No-show', 'bad', null]);
   assert.equal(st.sub, 'Cut-off · stopped');
+  assert.deepEqual([st.tag.label, st.tag.tone], ['Released (game was stopped)', 'warn']);
   assert.deepEqual(outcomeTag('DISQUALIFIED'), { label: 'DQ', tone: 'bad' });
   assert.deepEqual(outcomeTag('SOMETHING'), { label: 'SOMETHING', tone: 'idle' });
 });
@@ -121,4 +122,25 @@ test('results tags: stopped is a warning, a ranked scored row says Scored', () =
   assert.deepEqual(row({ status: 'STOPPED' }), { label: 'Stopped (not finished)', tone: 'warn' });
   assert.deepEqual(row({ status: 'OK', scored: true, rank: 3 }), { label: 'Scored', tone: 'ok' });
   assert.deepEqual(row({ status: 'OK', scored: false, rank: null }), { label: 'Not scored', tone: 'warn' });
+});
+
+test('stopped game: warning tag, reason in the sub line and the detail, no score for athletes without a result', () => {
+  const g: HistoryGame = { ...historyList.games[2], outcome: 'RELEASED', stopped: true, stopReason: 'Mat flooded', stopNoScore: true, reason: null };
+  assert.deepEqual(gameTag(g), { label: 'Released (game was stopped)', tone: 'warn' });
+  assert.deepEqual(gameTag({ ...g, stopped: false }), { label: 'Released', tone: 'ok' });
+  assert.deepEqual(gameTag({ ...g, outcome: 'NO_SHOW' }), { label: 'No-show', tone: 'bad' });
+  assert.equal(historyRow(g).sub, 'Cut-off · stopped: Mat flooded');
+  assert.equal(gameReason(g), 'Game was stopped: Mat flooded. The stopped athlete has no score or rank.');
+  assert.equal(gameReason({ ...g, stopReason: null, stopNoScore: false }), 'Game was stopped.');
+  assert.equal(gameReason({ ...g, reason: 'Injured' }), 'Reason: Injured');
+  assert.equal(gameReason({ ...g, stopped: false }), null);
+  const a = { corner: 'SOLO' as const, entryId: 1, name: 'A' };
+  assert.deepEqual(athleteFigure(g, a), { total: '—', rank: 'No score (game stopped)' });
+  assert.deepEqual(athleteFigure(g, { ...a, result: { total: '8.50', rank: 2 } }), { total: '8.50', rank: 'Rank 2' });
+  assert.deepEqual(athleteFigure({ ...g, stopped: false }, a), { total: '—', rank: null });
+});
+
+test('results: a PK category with games still to play says how many', () => {
+  const v = roundsView({ ...roundsList, pk: [{ ...roundsList.pk![0], toPlay: 3 }] });
+  assert.equal(v.pk[0].title, 'POOMSAE PAIR · Cadet · Mixed · MIXED PAIR · 3 games to play');
 });

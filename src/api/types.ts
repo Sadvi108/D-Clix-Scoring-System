@@ -363,6 +363,10 @@ export interface HistoryGame {
   cat?: GameCat | null;
   /** Reason given for a withdraw, no-show or stop. */
   reason?: string | null;
+  /** Why the operator stopped the game (portal Dec 2026). */
+  stopReason?: string | null;
+  /** The stopped athlete gets no score and no rank. */
+  stopNoScore?: boolean;
 }
 export interface HistoryList { ring: string; date: string; rings: string[]; total: number; games: HistoryGame[] }
 export interface AuditItem { action: string; reason: string | null; at: string; winner?: string | null; seat?: number | null; by?: string | null }
@@ -387,7 +391,7 @@ export interface CutoffRound {
   medals?: { medal: string; name: string }[];
 }
 export interface PkGameRow { gameId: string; gameNo: number | string; ring?: string; roundName?: string | null; label: string; winner?: string | null; loser?: string | null }
-export interface PkCategory { category: string; ageGroup?: string | null; gender?: string | null; eventType?: string | null; games: PkGameRow[] }
+export interface PkCategory { category: string; ageGroup?: string | null; gender?: string | null; eventType?: string | null; games: PkGameRow[]; /** PK games of the category still to play. */ toPlay?: number }
 export interface RoundsList { date: string; rounds: CutoffRound[]; pk?: PkCategory[] }
 
 export interface ResultRow {

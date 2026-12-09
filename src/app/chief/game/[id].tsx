@@ -9,8 +9,8 @@ import { ChiefShell } from '@/features/chief/ChiefShell';
 import { ToneTag } from '@/features/chief/ToneTag';
 import { ReviewTable, TapsPanel } from '@/features/console/panels';
 import { usePkSides } from '@/features/judge/sideLayout';
-import { api, useSession } from '@/live';
-import { auditLines, canUndoOutcome, catLineOf, outcomeTag, winnerName } from '@/live/chiefView';
+import { api, texts, useSession, useTexts } from '@/live';
+import { athleteFigure, auditLines, canUndoOutcome, catLineOf, gameReason, gameTag, stoppedWord, winnerName } from '@/live/chiefView';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
@@ -24,6 +24,7 @@ export default function GameDetail() {
 const hms = (iso: string | null | undefined) => (iso ? new Date(iso).toTimeString().slice(0, 8) : '');
 
 function Detail() {
+  useTexts();
   const router = useRouter();
   const { c } = useTheme();
   const { width } = useWindowDimensions();
@@ -41,7 +42,8 @@ function Detail() {
   const pk = g.kind === 'PK';
   const athletes = [...(g.athletes ?? [])];
   if (pk && swapped) athletes.reverse();
-  const tag = outcomeTag(g.outcome);
+  const tag = gameTag(g, texts.t);
+  const reason = gameReason(g, texts.t);
   const win = winnerName(g);
   const lines = auditLines(data.audit);
 
@@ -51,8 +53,8 @@ function Detail() {
         {back}
         <View style={{ flex: 1, minWidth: 220 }}>
           <Txt v="title" style={{ fontSize: 24 }} numberOfLines={2}>{g.gameNo} · {g.label}</Txt>
-          <Txt v="caption" color="inkMuted">{[g.ring ? `Ring ${g.ring}` : null, catLineOf(g), pk ? 'PK' : 'Cut-off', g.roundName, g.stopped ? 'stopped' : null, g.finishedAt ? `finished ${hms(g.finishedAt)}` : null].filter(Boolean).join(' · ')}</Txt>
-          {g.reason ? <Txt v="caption">Reason: {g.reason}</Txt> : null}
+          <Txt v="caption" color="inkMuted">{[g.ring ? `Ring ${g.ring}` : null, catLineOf(g), pk ? 'PK' : 'Cut-off', g.roundName, g.stopped ? stoppedWord(g, texts.t) : null, g.finishedAt ? `finished ${hms(g.finishedAt)}` : null].filter(Boolean).join(' · ')}</Txt>
+          {reason ? <Txt v="caption">{reason}</Txt> : null}
         </View>
         <ToneTag label={tag.label} tone={tag.tone} />
       </View>
@@ -77,13 +79,14 @@ function Detail() {
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[4] }}>
         {athletes.map((a) => {
           const blue = a.corner !== 'RED';
+          const fig = athleteFigure(g, a, texts.t);
           return (
             <View key={a.corner + a.entryId} style={[styles.card, { flex: 1, backgroundColor: c.surface, borderColor: blue ? c.chung : c.hong, borderWidth: g.winner === a.corner ? 2.5 : 1.5 }]}>
               <Txt v="overline" color={blue ? 'chungText' : 'hongText'}>{a.corner === 'SOLO' ? `Entry ${a.entryId}` : blue ? 'Chung · Blue' : 'Hong · Red'}</Txt>
               <Txt v="title" style={{ fontSize: 22, color: blue ? c.chungText : c.hongText }} numberOfLines={1}>{a.name}</Txt>
               {a.team ? <Txt v="caption" color="inkMuted">{a.team}</Txt> : null}
-              <Txt v="scoreXl" style={{ fontSize: 40, lineHeight: 42 }}>{a.result?.total ?? '—'}</Txt>
-              {a.result?.rank != null ? <Txt v="caption" color="inkMuted">Rank {a.result.rank}</Txt> : null}
+              <Txt v="scoreXl" style={{ fontSize: 40, lineHeight: 42 }}>{fig.total}</Txt>
+              {fig.rank ? <Txt v="caption" color="inkMuted">{fig.rank}</Txt> : null}
             </View>
           );
         })}
