@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import { toggleSides, usePkSides } from '@/features/judge/sideLayout';
-import { api } from '@/live';
+import { api, texts, useTexts } from '@/live';
 import { BoardBodyView } from '@/features/board/BoardBody';
 import { buildBoardScreen } from '@/live/boardScreen';
 import { asyncStorageKV } from '@/live/kvAsync';
@@ -63,6 +63,7 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
   const router = useRouter();
   const { c } = useTheme();
   const { left } = usePkSides();
+  useTexts(); // re-render when the language changes
   const { data, error, at } = usePolled(async () => {
     try {
       return await api.display(tvKey);
@@ -92,7 +93,7 @@ function Board({ tvKey, onGone, onForget }: { tvKey: string; onGone: () => void;
       </SafeAreaView>
     );
   }
-  const sc = buildBoardScreen(data, Math.max(0, now - at));
+  const sc = buildBoardScreen(data, Math.max(0, now - at), undefined, texts.t);
   const h = sc.header;
   const lost = !!error && now - at > 5000;
   const pkLike = sc.body.kind === 'boards' || sc.body.kind === 'pkResult' || ((sc.body.kind === 'live' || sc.body.kind === 'other') && sc.body.sides.length > 1);

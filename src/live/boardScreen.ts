@@ -3,7 +3,8 @@
 // form result, the game result, a no-show / withdrawal message and the cut-off ranking, each for a
 // while. CALLUP, LIVECLOCK and RESULT hold one view. Pure, so it is tested without React.
 import type { Corner, DisplayCategory, DisplayFeed, DisplayFormScores, DisplayGame, DisplayJudge, DisplayRanking, DisplayResult } from '../api/types';
-import { clockView, fmt, type ClockView } from './clock';
+import { clockView, fmt, fmtUp, type ClockView } from './clock';
+import { fill, type TextFn } from './textFn';
 
 export interface BoardJudge { seat: string; acc: string; pres: string; accOff: boolean; presOff: boolean }
 /** One referee table: a column per judge (acc / pres), averages of the counted figures and the total. */
@@ -35,11 +36,16 @@ export interface BoardScreen {
 
 export const HOLD = { form: 15000, game: 25000, rank: 15000 };
 const MODE: Record<string, string> = { AUTO: 'Auto', CALLUP: 'Call-up', LIVECLOCK: 'Live clock', RESULT: 'Result' };
-const OUT_WORD: Record<string, string> = { WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show', DISQUALIFIED: 'Disqualified' };
+/** Outcome / ranking status -> [server text key, English]. STOPPED only comes with the ranking rows. */
+const OUT_KEY: Record<string, [string, string]> = {
+  WITHDRAWN: ['wl_d_withdrawn', 'Withdrawn'], NO_SHOW: ['wl_d_noshow', 'No-show'], DISQUALIFIED: ['wl_d_dq', 'Disqualified'], STOPPED: ['wl_d_stopped', 'Stopped'],
+};
+const outWord = (t: TextFn, k: string | null | undefined) => { const w = k ? OUT_KEY[k] : null; return w ? t(w[0], w[1]) : t('wl_d_result', 'Result'); };
 /** PK: blue (Chung) first = left, red (Hong) second = right, whatever order the feed sends. */
 export const blueFirst = <T extends { corner?: Corner | null }>(xs: T[]) => [...xs].sort((a, b) => rank(a.corner) - rank(b.corner));
 const rank = (c?: Corner | null) => (c === 'BLUE' ? 0 : c === 'RED' ? 1 : 2);
-const cornerLabel = (c?: Corner) => (c === 'BLUE' ? 'Chung' : c === 'RED' ? 'Hong' : '');
+const cornerLabel = (t: TextFn, c?: Corner) => (c === 'BLUE' ? t('corner_BLUE', 'Chung') : c === 'RED' ? t('corner_RED', 'Hong') : '');
+const formN = (t: TextFn, n: number | string) => t('wl_form_n', 'Form {n}', { n });
 const f2 = (x: number | null) => (x == null ? '--' : x.toFixed(2));
 
 /** Event, age group, gender and category, each once. */
@@ -55,17 +61,24 @@ export function catLine(c: string | DisplayCategory | null | undefined): string 
   }).join(' · ');
 }
 
-export function boardCard(corner: Corner | 'SOLO', title: string, sub: string, judges: DisplayJudge[], win: boolean, free?: boolean): BoardCard {
+/**
+ * One referee table. A penalty is taken off the total shown (so it matches the figure the winner is
+ * decided on) and is named under the title, unless the sub line already says it.
+ */
+export function boardCard(corner: Corner | 'SOLO', title: string, sub: string, judges: DisplayJudge[], win: boolean, free?: boolean, pen?: string | number | null, t: TextFn = fill): BoardCard {
   let na = 0, np = 0, sa = 0, sp = 0;
   for (const j of judges) {
     if (j.accCounted !== false && j.acc != null) { na++; sa += parseFloat(j.acc); }
     if (j.presCounted !== false && j.pres != null) { np++; sp += parseFloat(j.pres); }
   }
   const aa = na ? sa / na : null, ap = np ? sp / np : null;
+  const pv = pen != null && parseFloat(String(pen)) > 0 ? parseFloat(String(pen)) : 0;
+  const ptxt = pv ? t('wl_d_penalty', 'Penalty -{v}', { v: pen as string | number }) : '';
+  if (ptxt && !sub.includes(ptxt)) sub = sub ? `${sub} · ${ptxt}` : ptxt;
   return {
-    corner, title, sub, accHead: free ? 'TECH' : 'ACC', win,
+    corner, title, sub, accHead: free ? t('wl_tech_short', 'TECH') : t('wl_acc_short', 'ACC'), win,
     judges: judges.map((j) => ({ seat: String(j.seat), acc: j.acc ?? '', pres: j.pres ?? '', accOff: j.accCounted === false, presOff: j.presCounted === false })),
-    aa: f2(aa), ap: f2(ap), tot: f2(na && np ? aa! + ap! : null),
+    aa: f2(aa), ap: f2(ap), tot: f2(na && np ? Math.max(0, aa! + ap! - pv) : null),
   };
 }
 
@@ -84,60 +97,66 @@ function pkScore(cur: DisplayGame, corner: Corner) {
   return n ? { avg: (sum / n).toFixed(2), detail: js.join('  |  ') } : null;
 }
 
-function liveClock(cur: DisplayGame, sinceMs: number): { time: string; over: boolean; status: string; tone: Tone } {
+function liveClock(cur: DisplayGame, sinceMs: number, t: TextFn): { time: string; over: boolean; status: string; tone: Tone } {
   const c = cur.clock;
   if (!c) return { time: '--:--', over: false, status: '', tone: '' };
-  const v: ClockView = clockView(c, sinceMs);
-  if (v.isBreak) return { time: v.text, over: false, status: c.break?.kind === 'BETWEEN_GAMES' ? 'Break' : 'Break between forms', tone: 'wait' };
-  const st: Record<string, [string, Tone]> = { READY: ['Ready', 'wait'], RUNNING: ['Scoring', 'go'], PAUSED: ['Paused', 'wait'], DONE: ['Scores in', 'go'], STOPPED: ['Stopped', 'stop'] };
+  const v: ClockView = clockView(c, sinceMs, t);
+  if (v.isBreak) return { time: v.text, over: false, status: c.break?.kind === 'BETWEEN_GAMES' ? t('wl_break', 'Break') : t('wl_break_forms', 'Break between forms'), tone: 'wait' };
+  const st: Record<string, [string, Tone]> = {
+    READY: [t('wl_clk_READY', 'Ready'), 'wait'], RUNNING: [t('wl_d_scoring', 'Scoring'), 'go'], PAUSED: [t('wl_clk_PAUSED', 'Paused'), 'wait'],
+    DONE: [t('wl_d_scores_in', 'Scores in'), 'go'], STOPPED: [t('wl_game_stopped', 'Timer stopped'), 'stop'],
+  };
   let [status, tone] = st[c.state] ?? ['', ''];
-  if (cur.stage === 'ON_MAT' && c.state !== 'STOPPED') [status, tone] = ['Get ready', 'wait'];
-  return { time: v.text, over: v.over, status, tone };
+  if (cur.stage === 'ON_MAT' && c.state !== 'STOPPED') [status, tone] = [t('wl_d_ready', 'Get ready'), 'wait'];
+  // The form clock counts up from 0; red once past the planned time plus the allowance (whole seconds).
+  const elapsed = (c.elapsedMs ?? 0) + (c.running ? Math.max(0, sinceMs) : 0);
+  const over = c.overAfterSec != null && Math.floor(elapsed / 1000) > c.overAfterSec;
+  return { time: fmtUp(elapsed), over, status, tone };
 }
 
-function sides(cur: DisplayGame, swap: boolean): BoardSide[] {
+function sides(cur: DisplayGame, swap: boolean, t: TextFn): BoardSide[] {
   const list = blueFirst(cur.athletes ?? []);
   if (list.length > 1 && swap) list.reverse();
   return list.map((a) => {
     const sc = cur.kind === 'PK' ? pkScore(cur, a.corner) : null;
-    return { corner: a.corner, cornerLabel: cornerLabel(a.corner), name: a.name, team: a.team ?? '', avg: sc?.avg ?? null, detail: sc?.detail ?? null,
+    return { corner: a.corner, cornerLabel: cornerLabel(t, a.corner), name: a.name, team: a.team ?? '', avg: sc?.avg ?? null, detail: sc?.detail ?? null,
       win: !!cur.winner && cur.winner === a.corner, lose: !!cur.winner && cur.winner !== a.corner };
   });
 }
 
 const formName = (cur: DisplayGame, no: number | null | undefined) => (cur.forms ?? []).find((f) => f.formNo === no)?.name ?? '';
 
-function liveBody(f: DisplayFeed, cur: DisplayGame, sinceMs: number, fixed?: { status: string; tone: Tone }): BoardBody {
-  const ck = liveClock(cur, sinceMs);
+function liveBody(f: DisplayFeed, cur: DisplayGame, sinceMs: number, t: TextFn, fixed?: { status: string; tone: Tone }): BoardBody {
+  const ck = liveClock(cur, sinceMs, t);
   const count = cur.formCount ?? cur.forms?.length ?? 0;
   const r = f.mode === 'AUTO' ? cur.released : null;
-  const prev = r && r.athletes.length === 1 && r.athletes[0].average != null ? `Form ${r.formNo}: ${r.athletes[0].average}` : '';
-  const formLine = [formName(cur, cur.formNo) + (count > 1 && cur.formNo ? ` · form ${cur.formNo}/${count}` : ''), prev].filter(Boolean).join(' · ');
+  const prev = r && r.athletes.length === 1 && r.athletes[0].average != null ? `${formN(t, r.formNo)}: ${r.athletes[0].average}` : '';
+  const formLine = [formName(cur, cur.formNo) + (count > 1 && cur.formNo ? ` · ${t('wl_form_x_of', 'form {n}/{m}', { n: cur.formNo, m: count })}` : ''), prev].filter(Boolean).join(' · ');
   const callup = f.mode === 'CALLUP';
   return {
-    kind: 'live', sides: sides(cur, !!f.swapCorners), formLine,
+    kind: 'live', sides: sides(cur, !!f.swapCorners, t), formLine,
     time: fixed || callup ? '' : ck.time, over: !fixed && !callup && ck.over,
-    status: fixed ? fixed.status : callup ? 'Get ready' : ck.status, tone: fixed ? fixed.tone : callup ? 'wait' : ck.tone,
+    status: fixed ? fixed.status : callup ? t('wl_d_ready', 'Get ready') : ck.status, tone: fixed ? fixed.tone : callup ? 'wait' : ck.tone,
   };
 }
 
-function pkBoards(cur: DisplayGame, sinceMs: number, mode: string): BoardBody {
+function pkBoards(cur: DisplayGame, sinceMs: number, mode: string, t: TextFn): BoardBody {
   const lf = cur.scores![cur.scores!.length - 1];
   const order = blueFirst(cur.athletes ?? []);
   const cards = order.flatMap((a) => {
     const sa = lf.athletes.find((z) => z.corner === a.corner);
-    return sa ? [boardCard(a.corner, a.name, a.team ?? '', sa.judges, cur.winner === a.corner, lf.free)] : [];
+    return sa ? [boardCard(a.corner, a.name, a.team ?? '', sa.judges, cur.winner === a.corner, lf.free, sa.penalty, t)] : [];
   });
-  return { kind: 'boards', formName: lf.name ?? '', cards, time: mode === 'CALLUP' ? null : clockView(cur.clock, sinceMs).text };
+  return { kind: 'boards', formName: lf.name ?? '', cards, time: mode === 'CALLUP' ? null : clockView(cur.clock, sinceMs, t).text };
 }
 
-function soloResult(r: DisplayResult): BoardBody {
+function soloResult(r: DisplayResult, t: TextFn): BoardBody {
   const one = r.athletes?.[0];
-  const cards = (r.forms ?? []).flatMap((f) => (f.athletes[0] ? [boardCard('SOLO', `Form ${f.formNo}`, f.name ?? '', f.athletes[0].judges, false, f.free)] : []));
-  return { kind: 'solo', name: one?.name ?? '', final: one?.final ?? one?.total ?? null, rank: one?.rank != null ? `Current rank: ${one.rank}` : null, cards };
+  const cards = (r.forms ?? []).flatMap((f) => (f.athletes[0] ? [boardCard('SOLO', formN(t, f.formNo), f.name ?? '', f.athletes[0].judges, false, f.free, f.athletes[0].penalty, t)] : []));
+  return { kind: 'solo', name: one?.name ?? '', final: one?.final ?? one?.total ?? null, rank: one?.rank != null ? t('wl_d_rank', 'Current rank: {n}', { n: one.rank }) : null, cards };
 }
 
-function pkResult(r: DisplayResult): BoardBody {
+function pkResult(r: DisplayResult, t: TextFn): BoardBody {
   const forms = r.forms ?? [];
   const last = forms[forms.length - 1];
   const many = forms.length > 1;
@@ -147,8 +166,8 @@ function pkResult(r: DisplayResult): BoardBody {
     const fa = last?.athletes.find((z) => z.corner === cn);
     const win = r.winner === cn;
     return [{
-      card: boardCard(cn, x.name, x.team ?? '', fa?.judges ?? [], win, last?.free),
-      perForm: many ? forms.map((f) => `Form ${f.formNo} ${f.athletes.find((z) => z.corner === cn)?.average ?? '--'}`) : [],
+      card: boardCard(cn, x.name, x.team ?? '', fa?.judges ?? [], win, last?.free, fa?.penalty, t),
+      perForm: many ? forms.map((f) => `${formN(t, f.formNo)} ${f.athletes.find((z) => z.corner === cn)?.average ?? '--'}`) : [],
       total: many ? x.final ?? null : null,
       lose: !!r.winner && !win,
     }];
@@ -156,26 +175,26 @@ function pkResult(r: DisplayResult): BoardBody {
   return { kind: 'pkResult', athletes };
 }
 
-function otherResult(r: DisplayResult): BoardBody {
+function otherResult(r: DisplayResult, t: TextFn): BoardBody {
   return {
     kind: 'other',
     sides: blueFirst(r.athletes ?? []).map((x) => {
       const win = r.winner ? r.winner === x.corner : x.rank === 1;
       const show = (x.final ?? x.total) != null && r.kind !== 'PK';
-      return { corner: x.corner, cornerLabel: win ? 'WINNER' : cornerLabel(x.corner), name: x.name, team: x.team ?? '', avg: show ? (x.final ?? x.total)! : null, detail: null, win, lose: !!r.winner && !win };
+      return { corner: x.corner, cornerLabel: win ? t('winner', 'WINNER') : cornerLabel(t, x.corner), name: x.name, team: x.team ?? '', avg: show ? (x.final ?? x.total)! : null, detail: null, win, lose: !!r.winner && !win };
     }),
   };
 }
 
-const resultBody = (r: DisplayResult) => (r.kind !== 'PK' && (r.forms ?? []).length ? soloResult(r) : r.kind === 'PK' && (r.forms ?? []).length ? pkResult(r) : otherResult(r));
+const resultBody = (r: DisplayResult, t: TextFn) => (r.kind !== 'PK' && (r.forms ?? []).length ? soloResult(r, t) : r.kind === 'PK' && (r.forms ?? []).length ? pkResult(r, t) : otherResult(r, t));
 
-function rankingBody(rk: DisplayRanking): BoardBody {
+function rankingBody(rk: DisplayRanking, t: TextFn): BoardBody {
   return {
     kind: 'ranking',
-    title: rk.status === 'FINAL' ? 'Final ranking' : rk.status === 'TIE' ? 'Tie to be decided' : 'Current ranking',
-    done: `${rk.done} of ${rk.total} completed`,
+    title: rk.status === 'FINAL' ? t('wl_d_rk_final', 'Final ranking') : rk.status === 'TIE' ? t('wl_d_rk_tie', 'Tie to be decided') : t('wl_d_rk_title', 'Current ranking'),
+    done: t('wl_d_rk_done', '{n} of {m} completed', { n: rk.done, m: rk.total }),
     rows: rk.rows.map((x) => {
-      const state = x.status ? OUT_WORD[x.status] ?? 'Result' : null;
+      const state = x.status ? outWord(t, x.status) : null;
       return { rank: x.rank == null ? '-' : String(x.rank), name: x.name, team: x.team ?? '', total: !state && x.total != null ? x.total : null, acc: !state ? x.acc ?? null : null, pres: !state ? x.pres ?? null : null, state, qualified: !!x.qualified, latest: !!x.latest, top: x.rank != null && x.rank <= 3 && rk.status === 'FINAL' };
     }),
   };
@@ -224,16 +243,16 @@ const pkBoardsNow = (cur: DisplayGame) => {
   return cur.kind === 'PK' && s.length > 0 && s[s.length - 1].formNo === cur.formNo;
 };
 
-function formResult(cur: DisplayGame, sinceMs: number): BoardBody {
+function formResult(cur: DisplayGame, sinceMs: number, t: TextFn): BoardBody {
   const r = cur.released as DisplayFormScores;
   const one = r.athletes.length === 1 ? r.athletes[0] : null;
   const left = breakLeft(cur, sinceMs);
   const cards = blueFirst(r.athletes).map((a) =>
-    boardCard(a.corner ?? 'SOLO', one ? `Form ${r.formNo}` : a.name, a.penalty ? `Penalty -${a.penalty}` : one ? '' : a.team ?? '', a.judges, false, r.free));
+    boardCard(a.corner ?? 'SOLO', one ? formN(t, r.formNo) : a.name, a.penalty ? t('wl_d_penalty', 'Penalty -{v}', { v: a.penalty }) : one ? '' : a.team ?? '', a.judges, false, r.free, a.penalty, t));
   const nextName = formName(cur, cur.formNo);
   return {
-    kind: 'formRes', title: [one?.name, `Form ${r.formNo} result`, r.name].filter(Boolean).join(' · '),
-    score: one?.average ?? null, cards, nextText: `Next: Form ${cur.formNo}${nextName ? ` · ${nextName}` : ''}`, time: left > 0 ? fmt(left) : null,
+    kind: 'formRes', title: [one?.name, t('wl_d_formres', 'Form {n} result', { n: r.formNo }), r.name].filter(Boolean).join(' · '),
+    score: one?.average ?? null, cards, nextText: t('wl_d_nextform', 'Next: {name}', { name: formN(t, cur.formNo ?? '') + (nextName ? ` · ${nextName}` : '') }), time: left > 0 ? fmt(left) : null,
   };
 }
 
@@ -241,10 +260,11 @@ function header(f: DisplayFeed, gameNo: number | string | null | undefined, roun
   return { tournament: f.tournament ?? '', ring: f.ring, gameNo: gameNo == null ? null : String(gameNo), round: round ?? null, category: catLine(category), result };
 }
 
-const nextLine = (n: { gameNo: number | string; label?: string | null } | null | undefined) => (n ? `Next: ${n.gameNo} ${n.label ?? ''}`.trim() : null);
+const nextLineT = (t: TextFn, n: { gameNo: number | string; label?: string | null } | null | undefined) => (n ? t('wl_d_next', 'Next: {n} {label}', { n: n.gameNo, label: n.label ?? '' }).trim() : null);
 const upNext = (cur: DisplayGame | null) => (cur ? { gameNo: cur.gameNo, label: (cur.athletes ?? []).map((a) => a.name).join(' vs ') } : null);
 
-export function buildBoardScreen(f: DisplayFeed, sinceMs: number, hold = HOLD): BoardScreen {
+export function buildBoardScreen(f: DisplayFeed, sinceMs: number, hold = HOLD, t: TextFn = fill): BoardScreen {
+  const nextLine = (n: Parameters<typeof nextLineT>[1]) => nextLineT(t, n);
   const cur = f.current;
   const modeLabel = MODE[f.mode] ?? String(f.mode);
   const base = (h: BoardScreen['header'], body: BoardBody, next = nextLine(f.next), sc = ''): BoardScreen =>
@@ -254,30 +274,30 @@ export function buildBoardScreen(f: DisplayFeed, sinceMs: number, hold = HOLD): 
   if (f.mode === 'AUTO') {
     const s = scene(f, sinceMs, hold);
     if (s === 'none' || !cur && s !== 'result' && s !== 'outcome' && s !== 'ranking') return base(header(f, null, null, null, false), { kind: 'none' }, nextLine(f.next), s);
-    if (s === 'result' && f.lastResult) return base(header(f, f.lastResult.gameNo, f.lastResult.roundName, f.lastResult.category ?? cur?.category, true), resultBody(f.lastResult), nextLine(upNext(cur)), s);
+    if (s === 'result' && f.lastResult) return base(header(f, f.lastResult.gameNo, f.lastResult.roundName, f.lastResult.category ?? cur?.category, true), resultBody(f.lastResult, t), nextLine(upNext(cur)), s);
     if (s === 'outcome' && f.lastOutcome) {
       const x = f.lastOutcome;
-      const word = OUT_WORD[x.outcome] ?? 'Result';
+      const word = outWord(t, x.outcome);
       const win = x.winner ? (x.athletes ?? []).find((a) => a.corner === x.winner) : null;
       const out = (x.athletes ?? []).filter((a) => a !== win).map((a) => a.name);
-      const body: BoardBody = win ? { kind: 'message', title: `${win.name} wins`, sub: `${out.join(', ')} · ${word}` } : { kind: 'message', title: out.join(', '), sub: word };
+      const body: BoardBody = win ? { kind: 'message', title: t('wl_d_wins', '{name} wins', { name: win.name }), sub: `${out.join(', ')} · ${word}` } : { kind: 'message', title: out.join(', '), sub: word };
       return base(header(f, x.gameNo, null, x.category, true), body, nextLine(upNext(cur)), s);
     }
-    if (s === 'ranking' && f.ranking) return base(header(f, null, f.ranking.roundName, f.ranking.category, false), rankingBody(f.ranking), nextLine(upNext(cur)), s);
+    if (s === 'ranking' && f.ranking) return base(header(f, null, f.ranking.roundName, f.ranking.category, false), rankingBody(f.ranking, t), nextLine(upNext(cur)), s);
     if (!cur) return base(header(f, null, null, null, false), { kind: 'none' }, nextLine(f.next), s);
-    if (s === 'formres') return base(curHeader(true), formResult(cur, sinceMs), nextLine(f.next), s);
+    if (s === 'formres') return base(curHeader(true), formResult(cur, sinceMs, t), nextLine(f.next), s);
     if (s === 'wait' || s === 'tie') {
-      if (pkBoardsNow(cur)) return base(curHeader(), pkBoards(cur, sinceMs, f.mode), nextLine(f.next), s);
-      return base(curHeader(), liveBody(f, cur, sinceMs, { status: s === 'tie' ? 'Tie: waiting for the chief referee' : 'Waiting for the result', tone: 'wait' }), nextLine(f.next), s);
+      if (pkBoardsNow(cur)) return base(curHeader(), pkBoards(cur, sinceMs, f.mode, t), nextLine(f.next), s);
+      return base(curHeader(), liveBody(f, cur, sinceMs, t, { status: s === 'tie' ? t('wl_d_tie', 'Tie: waiting for the RIC') : t('wl_d_wait_result', 'Waiting for the result'), tone: 'wait' }), nextLine(f.next), s);
     }
-    if (s === 'ready') return base(curHeader(), liveBody(f, cur, sinceMs, { status: 'Get ready', tone: 'wait' }), nextLine(f.next), s);
-    if (s === 'play' && pkBoardsNow(cur)) return base(curHeader(), pkBoards(cur, sinceMs, f.mode), nextLine(f.next), s);
-    return base(curHeader(), liveBody(f, cur, sinceMs), nextLine(f.next), s);
+    if (s === 'ready') return base(curHeader(), liveBody(f, cur, sinceMs, t, { status: t('wl_d_ready', 'Get ready'), tone: 'wait' }), nextLine(f.next), s);
+    if (s === 'play' && pkBoardsNow(cur)) return base(curHeader(), pkBoards(cur, sinceMs, f.mode, t), nextLine(f.next), s);
+    return base(curHeader(), liveBody(f, cur, sinceMs, t), nextLine(f.next), s);
   }
 
   const r = f.lastResult;
   if (!cur) return base(header(f, null, null, null, false), { kind: 'none' });
-  if (f.mode === 'RESULT' && r) return base(header(f, r.gameNo, r.roundName, r.category ?? cur.category, true), resultBody(r));
-  if (cur.kind === 'PK' && f.mode !== 'CALLUP' && (cur.scores ?? []).length) return base(curHeader(), pkBoards(cur, sinceMs, f.mode));
-  return base(curHeader(), liveBody(f, cur, sinceMs));
+  if (f.mode === 'RESULT' && r) return base(header(f, r.gameNo, r.roundName, r.category ?? cur.category, true), resultBody(r, t));
+  if (cur.kind === 'PK' && f.mode !== 'CALLUP' && (cur.scores ?? []).length) return base(curHeader(), pkBoards(cur, sinceMs, f.mode, t));
+  return base(curHeader(), liveBody(f, cur, sinceMs, t));
 }

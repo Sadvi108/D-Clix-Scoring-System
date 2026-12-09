@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DisplayFeed, DisplayGame } from '@/api/types';
 import { BoardBodyView } from '@/features/board/BoardBody';
+import { texts } from '@/live';
 import { buildBoardScreen } from '@/live/boardScreen';
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { Txt } from '@/ui/primitives';
@@ -42,7 +43,7 @@ export default function BoardPreview() {
 function Preview() {
   const { c } = useTheme();
   const [k, setK] = useState('boards');
-  const sc = buildBoardScreen(SAMPLES[k], 0);
+  const sc = buildBoardScreen(SAMPLES[k], 0, undefined, texts.t);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }}>
       <View style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: c.hairline }}>

@@ -84,3 +84,39 @@ test('nothing on the mat: idle screen with the next game', () => {
   const s = buildBoardScreen(feed({ current: null }), 0);
   assert.deepEqual([s.body.kind, s.scene, s.next], ['none', 'none', 'Next: 4 NEXT ONE']);
 });
+
+test('count-up clock: red only once whole seconds pass the limit; stopped says "Timer stopped"', () => {
+  const at = (ms: number, p = {}) => buildBoardScreen(feed({ current: { ...cutCur, clock: clock({ elapsedMs: ms, overAfterSec: 100, ...p }) } }), 0);
+  const b = (s: ReturnType<typeof at>) => (s.body.kind === 'live' ? s.body : null)!;
+  assert.deepEqual([b(at(100999)).time, b(at(100999)).over], ['1:40', false]);
+  assert.deepEqual([b(at(101000)).time, b(at(101000)).over], ['1:41', true]);
+  const stopped = b(at(30000, { state: 'STOPPED', running: false }));
+  assert.deepEqual([stopped.status, stopped.tone], ['Timer stopped', 'stop']);
+});
+
+test('a penalty comes off the total shown and is named once under the title', () => {
+  const c = boardCard('SOLO', 'Form 1', '', judges, false, false, '0.3');
+  assert.deepEqual([c.tot, c.sub], ['8.25', 'Penalty -0.3']);
+  assert.equal(boardCard('SOLO', 'Form 1', 'Penalty -0.3', judges, false, false, '0.3').sub, 'Penalty -0.3');
+  assert.equal(boardCard('SOLO', 'F', 'team', judges, false, false, '0.3').sub, 'team · Penalty -0.3');
+  assert.equal(boardCard('SOLO', 'F', '', judges, false, false, '99').tot, '0.00');
+  assert.equal(boardCard('SOLO', 'F', '', judges, false, false, null).tot, '8.55');
+  const pen = [{ ...judges[0] }];
+  const solo = buildBoardScreen(feed({ mode: 'RESULT', lastResult: { gameNo: 3, kind: 'CUTOFF', athletes: [{ corner: 'SOLO', name: 'S', final: '8.0' }], forms: [{ formNo: 1, athletes: [{ name: 'S', penalty: '0.6', judges: pen }] }] } }), 0);
+  assert.ok(solo.body.kind === 'solo' && solo.body.cards[0].tot === '8.00' && solo.body.cards[0].sub === 'Penalty -0.6');
+  const pk = { ...cutCur, kind: 'PK' as const, athletes: [{ corner: 'BLUE' as const, entryId: 1, name: 'B' }, { corner: 'RED' as const, entryId: 2, name: 'R' }],
+    scores: [{ formNo: 1, athletes: [{ corner: 'BLUE' as const, name: 'B', penalty: '0.1', judges: pen }, { corner: 'RED' as const, name: 'R', judges: pen }] }] };
+  const live = buildBoardScreen(feed({ current: pk }), 0);
+  assert.ok(live.body.kind === 'boards' && live.body.cards[0].tot === '8.50' && live.body.cards[1].tot === '8.60');
+  const res = buildBoardScreen(feed({ mode: 'RESULT', lastResult: { gameNo: 1, kind: 'PK', winner: 'RED', athletes: [{ corner: 'BLUE', name: 'B' }, { corner: 'RED', name: 'R' }], forms: pk.scores } }), 0);
+  assert.ok(res.body.kind === 'pkResult' && res.body.athletes[0].card.tot === '8.50');
+});
+
+test('ranking: a stopped athlete reads "Stopped"; texts come through t', () => {
+  const ranking = { gameNo: 3, status: 'FINAL' as const, done: 2, total: 2, agoMs: 26000, rows: [{ rank: null, name: 'X', status: 'STOPPED' }] };
+  const rk = buildBoardScreen(feed({ current: null, ranking }), 0);
+  assert.ok(rk.body.kind === 'ranking' && rk.body.rows[0].state === 'Stopped');
+  const tt = (k: string, fb: string) => `<${k}>` + fb;
+  const s = buildBoardScreen(feed({}), 0, undefined, tt);
+  assert.ok(s.body.kind === 'live' && s.body.status === '<wl_d_scoring>Scoring');
+});
