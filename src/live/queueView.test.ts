@@ -53,12 +53,12 @@ test('seat text follows the device; ready = signed in and online', () => {
   assert.deepEqual([v.readyCount, v.notReady], [2, [3]]);
 });
 
-test('clock buttons: none once stopped, only Stop when the time ran out; hold and forms on the mat', () => {
+test('clock buttons: none once stopped, none when the time ran out; hold and forms on the mat', () => {
   const stopped = buildConsoleView(input({ state: opState(cutoffOpCurrent, { clock: { state: 'STOPPED', running: false, remainingMs: 0, elapsedMs: 5000 } }) }));
-  assert.deepEqual(shown(stopped), ['more', 'release']);
-  assert.equal(stopped.stoppedNote, true);
+  assert.deepEqual(shown(stopped), ['more']);
+  assert.equal(stopped.stoppedNote, 'Timer stopped at 0:05. Judges now give the presentation score.');
   const done = buildConsoleView(input({ state: opState(cutoffOpCurrent, { clock: { state: 'DONE', running: false, remainingMs: 0, elapsedMs: 90000 } }) }));
-  assert.ok(done.actions.stop && !done.actions.pause);
+  assert.ok(!done.actions.stop && !done.actions.pause);
   const onMat = { stage: 'ON_MAT' as const, scoringOpen: false, clock: { state: 'READY', running: false, remainingMs: 90000, elapsedMs: 0 } };
   const st = { ...opState(cutoffOpCurrent, onMat), settings: { formOverride: true }, round: { id: 77, name: 'FINAL' } };
   assert.deepEqual(shown(buildConsoleView(input({ state: st }))), ['gameForms', 'hold', 'more', 'noshow', 'start', 'withdraw']);

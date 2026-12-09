@@ -25,6 +25,10 @@ export interface Ask {
   okLabel?: string;
   danger?: boolean;
   go: (reason: string) => void;
+  /** Label of the second button (Cancel when left out). */
+  noLabel?: string;
+  /** The second button, and closing the sheet; leave out to just close. */
+  no?: () => void;
 }
 export type AskFn = (a: Ask) => void;
 export interface SheetCtx { v: ConsoleView; run: RunFn; ask: AskFn; onClose: () => void }

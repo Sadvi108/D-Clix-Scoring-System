@@ -12,7 +12,7 @@ import { ThemeProvider } from '@/theme/ThemeContext';
 import { Txt } from '@/ui/primitives';
 
 type Game = 'cutoff' | 'pk' | 'tie' | 'none';
-type Stage = 'mat' | 'scoring' | 'paused' | 'sent' | 'stopped';
+type Stage = 'mat' | 'scoring' | 'paused' | 'sent' | 'stopped' | 'stoppedOver' | 'stoppedOk';
 
 const STAGE_PATCH: Record<Stage, Partial<Current>> = {
   mat: { stage: 'ON_MAT', scoringOpen: false, waiting: 'OPERATOR_START', clock: { ...cutoffOpCurrent.clock!, state: 'READY', running: false, elapsedMs: 0, remainingMs: 90000 } },
@@ -20,7 +20,17 @@ const STAGE_PATCH: Record<Stage, Partial<Current>> = {
   paused: { waiting: 'PAUSED', clock: { ...cutoffOpCurrent.clock!, state: 'PAUSED', running: false } },
   sent: { stage: 'JUDGES_SENT', scoringOpen: false, submissions: { sent: 3, total: 3 } },
   stopped: { waiting: 'STOPPED', scoringOpen: false, clock: { ...cutoffOpCurrent.clock!, state: 'STOPPED', running: false } },
+  // After Stop (portal Dec 2026): over time waiting for the operator's answer, no judge sent yet (Continue shows).
+  stoppedOver: {
+    waiting: 'STOPPED', submissions: { sent: 0, total: 3 }, clock: { ...cutoffOpCurrent.clock!, state: 'STOPPED', running: false, elapsedMs: 98400, overAfterSec: 95, allowanceSec: 5 },
+    timeCheck: { result: 'OVER', elapsedSec: 98, overAfterSec: 95, underBelowSec: 60, plannedSec: 90, allowanceSec: 5, decision: null, pending: true, penalty: { code: 'OVER_TIME', label: 'Over time', value: '-0.3' } },
+  },
+  stoppedOk: {
+    waiting: 'STOPPED', submissions: { sent: 1, total: 3 }, clock: { ...cutoffOpCurrent.clock!, state: 'STOPPED', running: false, elapsedMs: 88000, overAfterSec: 95, allowanceSec: 5 },
+    timeCheck: { result: 'OK', elapsedSec: 88, overAfterSec: 95, underBelowSec: 60, plannedSec: 90, allowanceSec: 5, decision: null, pending: false, penalty: null },
+  },
 };
+const STAGE_LABEL: Partial<Record<Stage, string>> = { stoppedOver: 'stopped · over time pending', stoppedOk: 'stopped · OK' };
 
 export default function ConsolePreview() {
   const [game, setGame] = useState<Game>('cutoff');
@@ -72,7 +82,7 @@ export default function ConsolePreview() {
         <ConsoleBody v={v} run={run} busy={false} error={null} notice={notice} />
         <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 4, maxWidth: 360, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' }}>
           {(['cutoff', 'pk', 'tie', 'none'] as Game[]).map((g) => chip(g, game === g, () => setGame(g)))}
-          {(['mat', 'scoring', 'paused', 'sent', 'stopped'] as Stage[]).map((s) => chip(s, stage === s, () => setStage(s)))}
+          {(['mat', 'scoring', 'paused', 'sent', 'stopped', 'stoppedOver', 'stoppedOk'] as Stage[]).map((s) => chip(STAGE_LABEL[s] ?? s, stage === s, () => setStage(s)))}
           {(['OPERATOR', 'CHIEF'] as Role[]).map((r) => chip(r.toLowerCase(), role === r, () => setRole(r)))}
         </View>
       </View>

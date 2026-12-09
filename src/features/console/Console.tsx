@@ -1,12 +1,13 @@
 // The operator and chief console. `Console` feeds `ConsoleBody` from the live stores;
 // `ConsoleBody` is purely presentational so the dev preview can render it from fixtures.
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Athlete, Corner, DisplayLink, DisplayMode, QueueGame } from '@/api/types';
+import type { ActionResult, Athlete, Corner, DisplayLink, DisplayMode, QueueGame, TimeCheck } from '@/api/types';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
-import { api } from '@/live';
+import { api, texts } from '@/live';
+import { fmtUp } from '@/live/clock';
 import type { ConsoleView } from '@/live/consoleView';
 import type { HeldRow, NextRow } from '@/live/queueView';
 import { usePkSides } from '@/features/judge/sideLayout';
@@ -64,21 +65,78 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
   const { c } = useTheme();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
-  const [stopping, setStopping] = useState<string | null>(null);
   const [seatNo, setSeatNo] = useState<number | null>(null);
   const [asking, setAsking] = useState<Ask | null>(null);
   const [sheet, setSheet] = useState<'walkover' | 'winner' | 'rematch' | 'more' | 'forms' | 'gameForms' | 'roundForms' | null>(null);
   const [tvLink, setTvLink] = useState<DisplayLink | null>(null);
   // A sheet opened for one game never acts on the next one: everything closes when the game changes.
   const [shownGame, setShownGame] = useState(v.gameId);
-  if (shownGame !== v.gameId) { setShownGame(v.gameId); setStopping(null); setSeatNo(null); setSheet(null); setAsking(null); }
+  if (shownGame !== v.gameId) { setShownGame(v.gameId); setSeatNo(null); setSheet(null); setAsking(null); }
+  // The game on screen, for questions opened later (after an action or from Back): never for another game.
+  const gameRef = useRef(v.gameId);
+  useEffect(() => { gameRef.current = v.gameId; }, [v.gameId]);
   // Close the current sheet first and open the confirmation on the next tick (iOS drops a Modal
   // presented while another is being dismissed).
   const ask = (a: Ask) => { setSeatNo(null); setSheet(null); setTimeout(() => setAsking(a), 0); };
+  const t = texts.t;
+  // Second button or closing the sheet: the question's own No when it has one, else just close.
+  const closeAsk = () => { const a = asking; setAsking(null); a?.no?.(); };
   const sheetCtx = { v, run, ask, onClose: () => setSheet(null) };
   const seatTile = seatNo != null ? v.seats.find((s) => s.seat === seatNo) ?? null : null;
   const gameId = v.gameId;
   const roleLabel = v.role === 'CHIEF' ? 'Chief referee' : 'Ring operator';
+
+  // Stop only stops the timer and the server checks the time (portal Dec 2026): within the time is a
+  // notice; over / under time asks whether to apply the penalty, and No asks why (Back asks again).
+  // Closing the question counts as No. Nothing opens for a game that is no longer on screen.
+  const timeWarning = (id: string, tc: TimeCheck) => {
+    if (gameRef.current !== id || !tc.pending) return;
+    const over = tc.result === 'OVER';
+    const pen = tc.penalty?.value ?? '';
+    const p = { t: fmtUp(tc.elapsedSec * 1000), l: fmtUp(((over ? tc.overAfterSec : tc.underBelowSec) ?? 0) * 1000), f: fmtUp((tc.plannedSec ?? 0) * 1000), a: tc.allowanceSec ?? 0, v: pen };
+    ask({
+      title: over ? t('wl_tw_over_q', 'Over time') : t('wl_tw_under_q', 'Under time'),
+      text: over
+        ? t('wl_tw_over_text', 'The performance exceeded the time limit.\nTime {t} · limit {l} (form time {f} + {a} s allowance).\nApply the over time penalty ({v})?', p)
+        : t('wl_tw_under_text', 'The performance finished under the minimum time.\nTime {t} · minimum {l}.\nApply the under time penalty ({v})?', p),
+      okLabel: t('wl_tw_yes', 'Yes, apply {v}', { v: pen }),
+      noLabel: t('wl_tw_no', 'No'),
+      danger: true,
+      go: () => void run('Time penalty', () => api.timeDecision(id, 'APPLY'), t('wl_tw_applied', 'Time penalty applied')),
+      no: () => {
+        if (gameRef.current !== id) return;
+        ask({
+          title: t('wl_tw_noq', 'No penalty: why?'),
+          text: t('wl_tw_notext', 'Write the reason no penalty is applied (for example: the operator pressed Stop late).'),
+          reason: t('reason', 'Reason'),
+          reasonRequired: true,
+          okLabel: t('wl_tw_save', 'Save reason'),
+          noLabel: t('wl_tw_back', 'Back'),
+          go: (reason) => void run('No time penalty', () => api.timeDecision(id, 'WAIVE', reason), t('wl_tw_waived', 'Recorded: no time penalty')),
+          no: () => timeWarning(id, tc),
+        });
+      },
+    });
+  };
+  const stopGame = (id: string) => ask({
+    title: t('wl_stop_q', 'Stop the timer?'),
+    text: t('wl_stop_text', 'The timer stops and the time is checked (over / under time). The judges keep their accuracy / technical scores and then give the presentation score. If you pressed it by mistake you can continue the timer before any judge has sent.'),
+    okLabel: t('wl_stop_game', 'Stop game'),
+    danger: true,
+    go: () => void run('Stop', () => api.stop(id), (res) => {
+      const tc = (res as ActionResult | undefined)?.current?.timeCheck;
+      // The question opens after the notice, on the next tick (like `ask`).
+      if (tc?.pending) setTimeout(() => timeWarning(id, tc), 0);
+      return tc?.result === 'OK' ? t('wl_tw_ok', 'Stopped at {t}: within the time', { t: fmtUp(tc.elapsedSec * 1000) }) : t('wl_game_stopped', 'Timer stopped');
+    }),
+  });
+  // Stop pressed by mistake: the timer runs on (refused by the server once a judge has sent).
+  const continueClock = (id: string) => ask({
+    title: t('wl_cont_q', 'Continue the timer?'),
+    text: t('wl_cont_text', 'The timer runs on from where it stopped and the judges go back to accuracy / technical. Use this only if Stop was pressed by mistake. A time penalty applied at that Stop is taken off. Not possible once a judge has sent a score.'),
+    okLabel: t('wl_continue_clock', 'Continue timer'),
+    go: () => void run('Continue', () => api.continueClock(id), t('wl_cont_done', 'Timer continues')),
+  });
 
   const queueRow = (q: QueueGame, part: 'prev' | 'now' | 'next') => {
     const tag = part === 'prev' ? OUTCOME_TAG[q.outcome ?? q.stage ?? ''] ?? q.outcome ?? '' : part === 'now' ? 'Now' : '';
@@ -182,16 +240,21 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
   ].filter((t): t is string => !!t);
 
   const act = v.actions;
+  const tc = v.timeCheck;
   const clockButtons = gameId ? (
-    <View style={styles.btnRow}>
+    <>
+      {v.stoppedNote ? <Txt v="caption" color="inkMuted" style={{ textAlign: 'center', maxWidth: 340 }}>{v.stoppedNote}</Txt> : null}
+      <View style={styles.btnRow}>
       {act.start ? <Button label={act.start.label} icon="play" disabled={busy} onPress={() => (v.notReady.length
         ? ask({ title: 'A judge is not ready', text: `Not ready: ${v.notReady.map((n) => `J${n}`).join(', ')} (not signed in or offline). Start anyway?`, okLabel: 'Start game', go: () => void run('Start', () => api.start(gameId)) })
         : void run('Start', () => api.start(gameId)))} /> : null}
-      {v.stoppedNote ? <Txt v="overline" color="inkMuted">Stopped</Txt> : null}
       {act.pause ? <Button label={act.pause.label} icon="pause" variant="secondary" disabled={busy} onPress={() => run('Pause', () => api.pause(gameId))} /> : null}
       {act.resume ? <Button label={act.resume.label} icon="play" disabled={busy} onPress={() => run('Resume', () => api.resume(gameId))} /> : null}
-      {act.stop ? <Button label={act.stop.label} icon="stop" variant="danger" disabled={busy} onPress={() => setStopping(gameId)} /> : null}
-    </View>
+      {act.stop ? <Button label={act.stop.label} icon="stop" variant="danger" disabled={busy} onPress={() => stopGame(gameId)} /> : null}
+      {act.timewarn && tc?.pending ? <Button label={act.timewarn.label} icon="alert" variant="danger" disabled={busy} onPress={() => timeWarning(gameId, tc)} /> : null}
+      {act.contgame ? <Button label={act.contgame.label} icon="play" variant="secondary" disabled={busy} onPress={() => continueClock(gameId)} /> : null}
+      </View>
+    </>
   ) : null;
 
   const main = (
@@ -304,21 +367,11 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
           reason={asking.reason}
           reasonRequired={asking.reasonRequired}
           okLabel={asking.okLabel}
+          noLabel={asking.noLabel}
           danger={asking.danger}
-          onClose={() => setAsking(null)}
+          onNo={asking.no ? closeAsk : undefined}
+          onClose={closeAsk}
           onConfirm={(reason) => { const a = asking; setAsking(null); a.go(reason); }}
-        />
-      ) : null}
-      {stopping ? (
-        <ActionSheet
-          title="Stop this game?"
-          text="The clock stops now. Judges can still send their scores."
-          reason="Reason (injury, interruption…)"
-          reasonRequired
-          okLabel="Stop game"
-          danger
-          onClose={() => setStopping(null)}
-          onConfirm={() => { const id = stopping; setStopping(null); void run('Stop', () => api.stop(id), 'Game stopped'); }}
         />
       ) : null}
     </SafeAreaView>

@@ -1,11 +1,12 @@
 // What the operator and chief console shows, from the operator ring state and the game review:
 // header, clock, which buttons show (same rules as the web app's controlsHtml), judge tiles,
 // the judge board (draft yellow, sent green, dropped struck through), PK suggestion, tie, queue.
-import type { Corner, Current, DisplayMode, QueueGame, Review, RingState, Role, SeatState, Athlete } from '../api/types';
-import { clockView, type ClockView } from './clock';
+import type { Corner, Current, DisplayMode, QueueGame, Review, RingState, Role, SeatState, Athlete, TimeCheck } from '../api/types';
+import { clockView, fmtUp, type ClockView } from './clock';
 import { buildQueueExtras, seatReady, seatText, type QueueExtras } from './queueView';
+import { fill, type TextFn } from './textFn';
 
-export type ConsoleAction = 'start' | 'pause' | 'resume' | 'stop' | 'declare' | 'release' | 'walkover' | 'noshow' | 'withdraw' | 'more' | 'forms' | 'gameForms' | 'roundForms' | 'hold';
+export type ConsoleAction = 'start' | 'pause' | 'resume' | 'stop' | 'declare' | 'release' | 'walkover' | 'noshow' | 'withdraw' | 'more' | 'forms' | 'gameForms' | 'roundForms' | 'hold' | 'timewarn' | 'contgame';
 export type ConsoleMode = 'loading' | 'empty' | 'other' | 'game';
 export type SeatStatus = NonNullable<SeatState['status']>;
 
@@ -53,8 +54,10 @@ export interface ConsoleView {
   readyCount: number;
   /** Seats not ready: Start asks first. */
   notReady: number[];
-  /** The game was stopped: no clock buttons. */
-  stoppedNote: boolean;
+  /** The timer was stopped (text with the time), else null: no Pause / Stop then. */
+  stoppedNote: string | null;
+  /** The time check after Stop; `pending` until the operator answers the over / under time question. */
+  timeCheck: TimeCheck | null;
   /** This cut-off game performs other forms than its round. */
   formChanged: boolean;
   roundId: number | null;
@@ -71,7 +74,7 @@ export interface ConsoleView {
   display: DisplayMode;
 }
 
-export interface ConsoleViewInput { state: RingState | null; review: Review | null; role: Role; conn: boolean; sinceRecvMs: number }
+export interface ConsoleViewInput { state: RingState | null; review: Review | null; role: Role; conn: boolean; sinceRecvMs: number; /** Server texts; English when left out. */ t?: TextFn }
 
 /** Load the review while a game is on the mat or being scored, after all judges sent, or when stopped (web app rule). */
 export function needsReview(cur: Current): boolean {
@@ -81,6 +84,7 @@ export function needsReview(cur: Current): boolean {
 const sum = (a: string | null, b: string | null) => (a == null && b == null ? null : (parseFloat(a ?? '0') + parseFloat(b ?? '0')).toFixed(1));
 
 export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
+  const t = i.t ?? fill;
   const st = i.state;
   const cur = st?.current ?? null;
   const mode: ConsoleMode = !st ? 'loading' : !cur ? 'empty' : cur.method === 'OTHER' ? 'other' : 'game';
@@ -93,37 +97,44 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
   const formCount = Math.max(1, cur?.forms.length ?? 1);
 
   const actions: ConsoleView['actions'] = {};
+  // After Stop the server checks the time: over / under time waits for the operator's answer
+  // (penalty or a reason) before release or declare (portal Dec 2026 buildCtrl).
+  const tcPending = !!cur?.timeCheck?.pending;
+  const noneSent = !((cur?.submissions?.sent ?? 0) > 0);
   if (cur && mode === 'game') {
     if (cur.stage === 'ON_MAT' && !stopped) {
       const nf = cur.forms.find((f) => f.status !== 'DONE')?.formNo ?? formNo;
-      actions.start = { label: cur.forms.length > 1 ? `Start game (Form ${nf})` : 'Start game' };
+      actions.start = { label: cur.forms.length > 1 ? t('wl_start_form', 'Start game (Form {n})', { n: nf }) : t('wl_start', 'Start game') };
     } else if (started && cur.clock?.state === 'PAUSED') {
-      actions.resume = { label: 'Resume' };
-      actions.stop = { label: 'Stop game' };
+      actions.resume = { label: t('wl_resume', 'Resume') };
+      actions.stop = { label: t('wl_stop_game', 'Stop game') };
     } else if (started && stopped) {
-      // Pause and Stop would both be refused once the game is stopped.
+      // Pause and Stop would be refused once the timer is stopped. Continue undoes a Stop pressed by mistake, until a judge sends.
+      if (tcPending) actions.timewarn = { label: t('wl_time_answer', 'Time warning: answer') };
+      if (noneSent) actions.contgame = { label: t('wl_continue_clock', 'Continue timer') };
     } else if (started && cur.clock?.state === 'DONE') {
-      actions.stop = { label: 'Stop game' };
+      // Every judge has sent: the clock is finished, nothing to stop.
     } else if (started) {
-      actions.pause = { label: 'Pause' };
-      actions.stop = { label: 'Stop game' };
+      actions.pause = { label: t('wl_pause', 'Pause') };
+      actions.stop = { label: t('wl_stop_game', 'Stop game') };
     }
-    if (pk && (allSent || stopped)) actions.declare = { label: 'Declare winner' };
-    if (!pk && (allSent || stopped) && cur.tie !== 'OPEN') actions.release = { label: 'Release result' };
-    if (pk && cur.stage !== 'RELEASED') actions.walkover = { label: 'Walkover' };
+    if (pk && allSent && !tcPending) actions.declare = { label: t('wl_declare_ok', 'Declare winner') };
+    if (allSent && tcPending) actions.timewarn = { label: t('wl_time_answer', 'Time warning: answer') };
+    if (!pk && allSent && !tcPending && cur.tie !== 'OPEN') actions.release = { label: t('wl_release_result', 'Release result') };
+    if (pk && cur.stage !== 'RELEASED') actions.walkover = { label: t('wl_walkover', 'Walkover') };
     // Cut-off (portal Dec 2026): no-show only before the athlete performed any form; withdraw also
     // between forms, and after the start until a referee sends a score for the open form.
     if (!pk) {
       const begun = cur.forms.some((f) => f.status === 'DONE');
-      if (cur.stage === 'ON_MAT' && !begun) actions.noshow = { label: 'No-show' };
-      if (cur.stage === 'ON_MAT' || (started && !(cur.submissions?.sent ?? 0))) actions.withdraw = { label: 'Withdraw' };
+      if (cur.stage === 'ON_MAT' && !begun) actions.noshow = { label: t('wl_noshow_btn', 'No-show') };
+      if (cur.stage === 'ON_MAT' || (started && !(cur.submissions?.sent ?? 0))) actions.withdraw = { label: t('wl_withdraw_btn', 'Withdraw') };
     }
     const onMatFree = !pk && app && cur.stage === 'ON_MAT' && !stopped;
-    if (onMatFree && st?.settings?.formOverride) actions.gameForms = { label: 'Change form (this game)' };
-    if (onMatFree && i.role === 'CHIEF' && st?.round?.id) actions.roundForms = { label: 'Change round forms' };
-    if (onMatFree) actions.hold = { label: 'Hold' };
-    if (app) actions.more = { label: 'More actions' };
-    if (pk && app && cur.stage !== 'RELEASED') actions.forms = { label: 'Forms of this game' };
+    if (onMatFree && st?.settings?.formOverride) actions.gameForms = { label: t('wl_gf_btn', 'Change form (this game)') };
+    if (onMatFree && i.role === 'CHIEF' && st?.round?.id) actions.roundForms = { label: t('wl_rf_btn', 'Change round forms') };
+    if (onMatFree) actions.hold = { label: t('wl_hold_btn', 'Hold') };
+    if (app) actions.more = { label: t('wl_more', 'Penalties & Warnings') };
+    if (pk && app && cur.stage !== 'RELEASED') actions.forms = { label: t('wl_sf_btn', 'Set forms') };
   }
 
   const suggested = i.review?.pk?.suggested ?? null;
@@ -188,14 +199,15 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     formNo,
     formCount,
     formName: cur?.forms.find((f) => f.formNo === formNo)?.name ?? '',
-    clock: clockView(cur?.clock, i.sinceRecvMs),
+    clock: clockView(cur?.clock, i.sinceRecvMs, t),
     athletes,
     actions,
     declare,
     seats,
     readyCount: seats.filter((s) => s.ready).length,
     notReady: seats.filter((s) => !s.ready).map((s) => s.seat),
-    stoppedNote: !!cur && started && stopped,
+    stoppedNote: cur && started && stopped ? t('wl_stopped_note', 'Timer stopped at {t}. Judges now give the presentation score.', { t: fmtUp(cur.clock?.elapsedMs ?? 0) }) : null,
+    timeCheck: cur?.timeCheck ?? null,
     formChanged: !!cur?.formChanged,
     roundId: st?.round?.id ?? null,
     dropped: board.some((b) => b.rows.some((r) => r.offTotal || r.offAcc || r.offPres)),

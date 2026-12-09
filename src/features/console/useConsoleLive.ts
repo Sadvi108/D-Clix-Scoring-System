@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import type { Review } from '@/api/types';
-import { api, poller, session, useLive, useSession } from '@/live';
+import { api, poller, session, texts, useLive, useSession, useTexts } from '@/live';
 import { buildConsoleView, needsReview, type ConsoleView } from '@/live/consoleView';
 
 /** `done` is the notice after success: text, or a function of what the action returned. */
@@ -23,6 +23,7 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function useConsoleLive(): ConsoleModel {
   const sess = useSession();
   const live = useLive();
+  useTexts(); // draw again when the language changes
   const [now, setNow] = useState(() => Date.now());
   const [review, setReview] = useState<Review | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,6 +91,7 @@ export function useConsoleLive(): ConsoleModel {
     role: sess.profile?.role ?? 'OPERATOR',
     conn: live.conn,
     sinceRecvMs: Math.max(0, now - live.stateAt),
+    t: texts.t,
   });
 
   return {
