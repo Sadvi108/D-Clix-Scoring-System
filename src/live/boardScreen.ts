@@ -88,7 +88,7 @@ function liveClock(cur: DisplayGame, sinceMs: number): { time: string; over: boo
   const c = cur.clock;
   if (!c) return { time: '--:--', over: false, status: '', tone: '' };
   const v: ClockView = clockView(c, sinceMs);
-  if (v.label === 'Break') return { time: v.text, over: false, status: c.break?.kind === 'BETWEEN_GAMES' ? 'Break' : 'Break between forms', tone: 'wait' };
+  if (v.isBreak) return { time: v.text, over: false, status: c.break?.kind === 'BETWEEN_GAMES' ? 'Break' : 'Break between forms', tone: 'wait' };
   const st: Record<string, [string, Tone]> = { READY: ['Ready', 'wait'], RUNNING: ['Scoring', 'go'], PAUSED: ['Paused', 'wait'], DONE: ['Scores in', 'go'], STOPPED: ['Stopped', 'stop'] };
   let [status, tone] = st[c.state] ?? ['', ''];
   if (cur.stage === 'ON_MAT' && c.state !== 'STOPPED') [status, tone] = ['Get ready', 'wait'];

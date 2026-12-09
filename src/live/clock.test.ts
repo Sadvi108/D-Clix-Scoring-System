@@ -4,7 +4,7 @@ import type { Clock } from '../api/types';
 import { clockView, fmt, fmtUp } from './clock';
 
 const clk = (o: Partial<Clock>): Clock => ({ state: 'RUNNING', running: true, remainingMs: null, elapsedMs: 0, ...o });
-const keys = (key: string) => `[${key}]`;
+const keys = (key: string, _fallback: string, params?: Record<string, string | number>) => `[${key}${params ? ':' + JSON.stringify(params) : ''}]`;
 
 test('fmt rounds up to whole seconds', () => {
   assert.equal(fmt(0), '0:00');
@@ -23,13 +23,12 @@ test('fmtUp shows whole seconds passed and never goes negative', () => {
 });
 
 test('no clock shows dashes', () => {
-  assert.deepEqual(clockView(null, 0), { text: '--:--', running: false, over: false, label: '', limit: '' });
+  assert.deepEqual(clockView(null, 0), { text: '--:--', running: false, over: false, label: '', limit: '', isBreak: false });
 });
 
 test('count-up moves with the time since the state arrived while running', () => {
-  const v = clockView(clk({ elapsedMs: 30000, plannedSec: 60, overAfterSec: 70 }), 2500);
-  assert.equal(v.text, '0:32');
-  assert.equal(v.running, true);
+  const v = clockView(clk({ elapsedMs: 30000, plannedSec: 60, allowanceSec: 10, overAfterSec: 70 }), 2500);
+  assert.deepEqual(v, { text: '0:32', running: true, over: false, label: 'Running', limit: 'Form time 1:00 · +10 s allowance', isBreak: false });
 });
 
 test('a paused or stopped clock does not move', () => {
@@ -65,7 +64,7 @@ test('limit shows the form time, with the allowance when there is one', () => {
 
 test('without planned time the label says count up and there is no limit', () => {
   const v = clockView(clk({ elapsedMs: 10000 }), 5000);
-  assert.deepEqual(v, { text: '0:15', running: true, over: false, label: 'Running (count up)', limit: '' });
+  assert.deepEqual(v, { text: '0:15', running: true, over: false, label: 'Running (count up)', limit: '', isBreak: false });
 });
 
 test('state labels in English, and nothing for an unknown state', () => {
@@ -77,16 +76,21 @@ test('state labels in English, and nothing for an unknown state', () => {
 test('texts come from the text function by key', () => {
   const v = clockView(clk({ plannedSec: 60, allowanceSec: 5, elapsedMs: 70000, overAfterSec: 65 }), 0, keys);
   assert.equal(v.label, '[wl_time_up]');
-  assert.equal(v.limit, '[wl_clk_form] · [wl_clk_allow]');
+  assert.equal(v.limit, '[wl_clk_form:{"t":"1:00"}] · [wl_clk_allow:{"a":5}]');
   assert.equal(clockView(clk({ state: 'PAUSED', running: false, plannedSec: 60 }), 0, keys).label, '[wl_clk_PAUSED]');
   assert.equal(clockView(clk({}), 0, keys).label, '[wl_clk_RUNNING] ([wl_count_up])');
 });
 
 test('a break counts down its own time', () => {
   const v = clockView({ state: 'BREAK', running: false, remainingMs: null, elapsedMs: 0, break: { kind: 'BETWEEN_FORMS', remainingMs: 30000 } }, 10000);
-  assert.deepEqual(v, { text: '0:20', running: true, over: false, label: 'Break', limit: '' });
+  assert.deepEqual(v, { text: '0:20', running: true, over: false, label: 'Break', limit: '', isBreak: true });
   const g = clockView({ state: 'BREAK', running: false, remainingMs: null, elapsedMs: 0, break: { kind: 'BETWEEN_GAMES', remainingMs: 30000 } }, 0, keys);
   assert.equal(g.label, '[wl_break_games]');
+});
+
+test('a clock without elapsedMs does not show NaN', () => {
+  assert.equal(clockView({ state: 'READY', running: false, remainingMs: null } as Clock, 0).text, '0:00');
+  assert.equal(fmtUp(NaN), '0:00');
 });
 
 test('negative time since the state arrived is treated as zero', () => {
