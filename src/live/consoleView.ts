@@ -211,7 +211,7 @@ export function buildConsoleView(i: ConsoleViewInput): ConsoleView {
     formChanged: !!cur?.formChanged,
     roundId: st?.round?.id ?? null,
     dropped: board.some((b) => b.rows.some((r) => r.offTotal || r.offAcc || r.offPres)),
-    extras: buildQueueExtras(st, i.role, { canHold: true }),
+    extras: buildQueueExtras(st, i.role, { canHold: true, t }),
     sentCount: cur?.submissions?.sent ?? seats.filter((s) => s.status === 'SENT').length,
     seatCount: cur?.submissions?.total ?? seats.length,
     board,

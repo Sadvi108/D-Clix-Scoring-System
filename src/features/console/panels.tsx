@@ -3,7 +3,9 @@ import { usePkSides } from '@/features/judge/sideLayout';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import type { ActionResult, ReviewAthlete, ReviewForm, ReviewJudge } from '@/api/types';
-import { api } from '@/live';
+import { api, texts, useTexts } from '@/live';
+import type { PlanCard } from '@/live/queueView';
+import { ToneTag } from '@/features/chief/ToneTag';
 import type { BoardColumn, BoardRow, ConsoleView, SeatStatus } from '@/live/consoleView';
 import { hasTaps, tapLines } from '@/live/tapsView';
 import { useTheme } from '@/theme/ThemeContext';
@@ -133,8 +135,9 @@ function JudgeTotal({ j }: { j: ReviewJudge | undefined }) {
 export function TapsPanel({ forms, open: startOpen = false }: { forms: ReviewForm[] | null | undefined; open?: boolean }) {
   const { c } = useTheme();
   const [open, setOpen] = useState(startOpen);
+  useTexts();
   if (!hasTaps(forms)) return null;
-  const lines = tapLines(forms);
+  const lines = tapLines(forms, texts.t);
   return (
     <Panel>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -153,6 +156,12 @@ export function TapsPanel({ forms, open: startOpen = false }: { forms: ReviewFor
             </View>
             {lines.map((l, i) => l.kind === 'head' ? (
               <Txt key={i} v="label" style={{ paddingTop: space[2], paddingBottom: 2 }}>{l.text}</Txt>
+            ) : l.kind === 'score' ? (
+              // What the referee sent: a light blue line above that referee's tap lines.
+              <View key={i} style={[styles.trow, { borderTopWidth: 2, borderTopColor: 'rgba(59,130,246,0.4)', backgroundColor: 'rgba(59,130,246,0.14)' }]}>
+                <Txt v="label" style={styles.tref}>{l.ref}</Txt>
+                <Txt v="body" style={{ paddingVertical: 6, paddingRight: 8 }}>{l.text}</Txt>
+              </View>
             ) : (
               <View key={i} style={[styles.trow, { borderTopWidth: 1, borderTopColor: c.hairline }]}>
                 <Txt v="label" style={styles.tref}>{l.ref}</Txt>
@@ -357,6 +366,26 @@ const styles = StyleSheet.create({
   ncol: { width: 130 },
   jcol: { width: 56, textAlign: 'center', alignItems: 'center' },
 });
+
+/** "This ring by category": every category with its games and how many are left (the queue shows only the next games). */
+export function PlanCardView({ plan }: { plan: PlanCard }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ gap: 4 }}>
+      <Txt v="overline" color="inkMuted" style={{ fontSize: 10, marginTop: 4 }}>{plan.title}</Txt>
+      {plan.rows.map((r, i) => (
+        <View key={`${r.key}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: radius.md, borderWidth: 1, borderColor: r.now ? c.gold : c.hairline, backgroundColor: r.now ? c.goldSoft : 'transparent', borderLeftWidth: 6, borderLeftColor: r.color }}>
+          <Txt v="scoreMd" style={{ width: 32, fontSize: 18 }}>{r.left}</Txt>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt v="label" numberOfLines={2}>{r.cat}</Txt>
+            <Txt v="caption" color="inkMuted" numberOfLines={2} style={{ fontSize: 11 }}>{r.sub}</Txt>
+          </View>
+          <ToneTag label={r.tag.label} tone={r.tag.tone} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /** Put a game on hold (portal Dec 2026): the ring goes on with the next game. */
 export function askHold(ask: AskFn, run: RunFn, gameId: string, label?: string) {

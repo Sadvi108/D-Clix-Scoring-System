@@ -19,7 +19,7 @@ import { AthletePlate, MatchBar } from '@/ui/match';
 import { Segmented, StepTrack } from '@/ui/officials';
 import { Button, Icon, Panel, Txt } from '@/ui/primitives';
 import { ActionSheet } from './ActionSheet';
-import { ActionsPanel, askHold, JudgeBoard, JudgeTiles, Provisional, TapsPanel, TiePanel } from './panels';
+import { ActionsPanel, askHold, JudgeBoard, JudgeTiles, PlanCardView, Provisional, TapsPanel, TiePanel } from './panels';
 import { FormsSheet, MoreSheet, SeatSheet, TieSheet, TvLinkSheet, WalkoverSheet, type Ask } from './sheets';
 import { useConsoleLive, type RunFn } from './useConsoleLive';
 
@@ -221,6 +221,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
       {v.queue.now ? <>{section('Now')}{queueRow(v.queue.now, 'now')}</> : null}
       {section(ex.next.length ? 'Next' : 'Next · nothing queued')}
       {ex.next.map(nextRow)}
+      {ex.plan ? <PlanCardView plan={ex.plan} /> : null}
       {ex.held.length ? (
         <>
           <View style={[styles.ph, { marginTop: 6 }]}>

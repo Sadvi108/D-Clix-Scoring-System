@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { historyDetail, historyList, overview, results, roundsList } from './__fixtures__/chief';
 import type { HistoryGame } from '../api/types';
+import { CAT_COLORS } from './queueView';
 import { athleteFigure, auditLines, canUndoOutcome, gameReason, gameTag, historyRow, outcomeTag, overviewCards, resultsView, roundsView, winnerName } from './chiefView';
 
 test('ring cards: state, game line, progress, people', () => {
@@ -110,7 +111,7 @@ test('portal Dec 2026: rounds grouped by state with medals; medal tags; history 
   const h = historyRow(g);
   assert.ok(h.sub.startsWith('X · Cadet · Male · '));
   assert.equal(h.reason, 'Reason: Injured');
-  assert.ok(h.color?.startsWith('hsl('));
+  assert.ok(CAT_COLORS.includes(h.color ?? ''));
   assert.equal(canUndoOutcome({ ...g, kind: 'CUTOFF', outcome: 'NO_SHOW' }, 'CHIEF'), true);
   assert.equal(canUndoOutcome({ ...g, kind: 'CUTOFF', outcome: 'NO_SHOW' }, 'OPERATOR'), false);
   assert.equal(canUndoOutcome({ ...g, kind: 'PK', outcome: 'WITHDRAWN' }, 'CHIEF'), false);

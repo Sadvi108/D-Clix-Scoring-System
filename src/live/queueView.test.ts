@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cutoffOpCurrent, cutoffReview, opState } from './__fixtures__/console';
 import { buildConsoleView, type ConsoleViewInput } from './consoleView';
-import { buildQueueExtras, catOf, seatReady, seatText } from './queueView';
+import { buildQueueExtras, CAT_COLORS, catOf, seatReady, seatText } from './queueView';
 
 const input = (p: Partial<ConsoleViewInput> = {}): ConsoleViewInput => ({ state: opState(cutoffOpCurrent), review: null, role: 'OPERATOR', conn: true, sinceRecvMs: 0, ...p });
 const shown = (v: ReturnType<typeof buildConsoleView>) => Object.keys(v.actions).sort();
@@ -11,7 +11,8 @@ const L = { name: 'RECOGNIZED INDIVIDUAL LELAKI', ageGroup: 'Cadet', gender: 'Ma
 
 test('category: same key and colour for the same category; text skips blanks', () => {
   assert.equal(catOf(W)?.key, catOf({ ...W, round: 'FINAL' })?.key);
-  assert.notEqual(catOf(W)?.color, catOf(L)?.color);
+  assert.ok(CAT_COLORS.includes(catOf(W)!.color)); // without a ring state: a steady colour from the key
+  assert.equal(catOf(W)?.color, catOf(W)?.color);
   assert.equal(catOf({ name: 'A', gender: 'Male' })?.text, 'A · Male');
   assert.equal(catOf(null), null);
 });
@@ -77,4 +78,49 @@ test('board: averages per part and why a figure was dropped', () => {
   const r = v.board[0].rows.find((x) => x.seat === a.judges[0].seat);
   assert.equal(r?.accWhy, 'HIGH');
   assert.equal(v.dropped, true);
+});
+
+test('category colours: next palette colour in order of first appearance, plan first, then the queue', () => {
+  const M = { name: 'MIXED', ageGroup: 'Senior', gender: 'Mixed' };
+  const st = {
+    ...opState(cutoffOpCurrent),
+    category: { name: L.name, ageGroup: L.ageGroup, gender: L.gender },
+    plan: [
+      { cat: W, kind: 'CUTOFF' as const, first: 1, last: 4, left: 0, total: 4 },
+      { cat: L, kind: 'CUTOFF' as const, first: 5, last: 9, left: 3, total: 5 },
+      { cat: M, kind: 'PK' as const, first: 10, last: 12, left: 3, total: 3 },
+    ],
+    next: [{ gameId: 'g-6', gameNo: 6, label: 'SIX', kind: 'CUTOFF' as const, cat: L }, { gameId: 'g-10', gameNo: 10, label: 'TEN', kind: 'PK' as const, cat: M }],
+    held: [],
+  };
+  const x = buildQueueExtras(st, 'OPERATOR', { canHold: true });
+  assert.deepEqual(x.nowCat?.color, CAT_COLORS[1]); // plan order: W = 0, L = 1, M = 2
+  assert.deepEqual(x.next.map((r) => r.cat?.color), [CAT_COLORS[1], CAT_COLORS[2]]);
+  assert.deepEqual(x.plan?.rows.map((r) => r.color), [CAT_COLORS[0], CAT_COLORS[1], CAT_COLORS[2]]);
+  // no plan: first seen = the mat, then the queue; the same state twice gives the same colours
+  const np = { ...st, plan: undefined };
+  const a = buildQueueExtras(np, 'OPERATOR', { canHold: true }), b = buildQueueExtras(np, 'OPERATOR', { canHold: true });
+  assert.deepEqual([a.nowCat?.color, a.next[1].cat?.color], [CAT_COLORS[0], CAT_COLORS[1]]);
+  assert.deepEqual(a, b);
+  assert.equal(a.plan, null);
+  // the 9th category repeats the set
+  const nine = Array.from({ length: 9 }, (_, i) => ({ cat: { name: `C${i}` }, kind: 'PK' as const, first: i, last: i, left: 1, total: 1 }));
+  const many = buildQueueExtras({ ...st, plan: nine }, 'OPERATOR', { canHold: true }).plan!;
+  assert.equal(many.rows[8].color, CAT_COLORS[0]);
+});
+
+test('plan card: only with more than one category; done / now / queued tags and the games line', () => {
+  const st = {
+    ...opState(cutoffOpCurrent),
+    category: { name: L.name, ageGroup: L.ageGroup, gender: L.gender },
+    plan: [{ cat: W, kind: 'CUTOFF' as const, first: 1, last: 4, left: 0, total: 4 }, { cat: L, kind: 'CUTOFF' as const, first: 5, last: 9, left: 3, total: 5 }, { cat: { name: 'MIXED' }, kind: 'PK' as const, first: 10, last: 12, left: 3, total: 3 }],
+  };
+  const p = buildQueueExtras(st, 'OPERATOR', { canHold: true }).plan!;
+  assert.equal(p.title, 'This ring by category');
+  assert.deepEqual(p.rows.map((r) => [r.cat, r.sub, r.tag.label, r.now]), [
+    ['RECOGNIZED INDIVIDUAL WANITA · Cadet · Female', 'Cut-off · games 1-4 · 0 of 4 left', 'Done', false],
+    ['RECOGNIZED INDIVIDUAL LELAKI · Cadet · Male', 'Cut-off · games 5-9 · 3 of 5 left', 'Now', true],
+    ['MIXED', 'PK · games 10-12 · 3 of 3 left', 'Queued', false],
+  ]);
+  assert.equal(buildQueueExtras({ ...st, plan: st.plan.slice(0, 1) }, 'OPERATOR', { canHold: true }).plan, null);
 });
