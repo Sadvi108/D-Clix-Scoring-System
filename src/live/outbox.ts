@@ -16,6 +16,9 @@ export interface OutboxJob {
   tries: number;
   /** The official who scored it; a job is only sent while that official is signed in. */
   officialId?: number;
+  /** The attempt it scores (judgeAthletes `attemptKey`), so a result is not shown after a restart.
+   *  Missing on jobs saved by older versions: those match any attempt. */
+  attempt?: string;
 }
 export type OutboxEvent =
   | { kind: 'sent'; job: OutboxJob; receipt: Receipt }
@@ -119,7 +122,7 @@ export function createOutbox(o: {
     }
   }
 
-  async function add(input: { ring: string; gameId: string; formNo: number; scores: ScoreEntry[]; officialId?: number }) {
+  async function add(input: { ring: string; gameId: string; formNo: number; scores: ScoreEntry[]; officialId?: number; attempt?: string }) {
     if (loading) await loading;
     const job: OutboxJob = { ...input, id: o.uuid(), clientTime: o.now().toISOString(), tries: 0 };
     store.set((s) => ({ jobs: [...s.jobs, job] }));

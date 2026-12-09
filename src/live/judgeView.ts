@@ -4,7 +4,7 @@
 import type { Corner, RingState, ScorePhase, Sheet, SheetKey } from '../api/types';
 import { clockView, type ClockView } from './clock';
 import type { OutboxEvent } from './outbox';
-import { closedFor } from './judgeAthletes';
+import { attemptKey, closedFor } from './judgeAthletes';
 import { calc, missingItems, type Calc, type Local } from './sheetCalc';
 import { fill, type TextFn } from './textFn';
 
@@ -120,10 +120,13 @@ export function buildJudgeView(i: JudgeViewInput): JudgeView {
     : isFree ? 'freestyle' : cur.kind === 'PK' ? 'pk' : 'cutoff';
 
   const phase = cur?.phase ?? null;
-  const ev = i.lastEvent && cur && i.lastEvent.job.gameId === cur.gameId && i.lastEvent.job.formNo === formNo ? i.lastEvent : null;
+  // The last send result, if it is for this game, form and attempt (a job without an attempt matches).
+  const job = i.lastEvent?.job;
+  const ev = job && cur && job.gameId === cur.gameId && job.formNo === formNo && (job.attempt == null || job.attempt === attemptKey(cur)) ? i.lastEvent : null;
   // The latch keeps a send counted after the next state arrives, even before the server shows `my.sent`.
   const sent = !!cur?.my?.sent || !!i.sentLatch || (ev?.kind === 'sent' && i.lastEventAt >= i.stateAt);
-  // The server takes no send while the timer runs, so a refusal seen then is from an earlier attempt.
+  // No retry while the timer runs: the server takes no send then. A refusal seen in ACCURACY came
+  // from a send the operator overtook (Continue while it was in flight); the retry shows after Stop.
   const failed = !sent && !i.queued && ev?.kind === 'rejected' && phase !== 'ACCURACY';
   const paused = cur?.waiting === 'PAUSED' || cur?.clock?.state === 'PAUSED';
   const stopped = cur?.waiting === 'STOPPED' || cur?.clock?.state === 'STOPPED';

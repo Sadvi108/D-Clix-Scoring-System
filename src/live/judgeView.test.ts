@@ -236,3 +236,18 @@ test('ACCURACY phase: an earlier refusal does not offer a retry (no submit until
   assert.equal(v.sendState, 'afterStop');
   assert.equal(v.sendError, null);
 });
+
+test('send results belong to the attempt: an earlier attempt\'s refusal or send does not count after a restart', () => {
+  const withIds: Current = { ...pkCurrent, athletes: pkCurrent.athletes.map((a, n) => ({ ...a, performanceId: 11 + n * 10 })) };
+  const restarted: Current = { ...withIds, athletes: withIds.athletes.map((a) => ({ ...a, performanceId: (a.performanceId ?? 0) + 1 })) };
+  const base = { id: 'x', ring: 'A', gameId: 'g-101', formNo: 1, scores: [], clientTime: '', tries: 1, attempt: '11.21' };
+  const refused: OutboxEvent = { kind: 'rejected', job: base, code: 'SCORING_LOCKED', message: 'Not now' };
+  const both = { BLUE: full, RED: full };
+  assert.equal(buildJudgeView(input(withIds, { lastEvent: refused }, both)).sendState, 'failed');
+  assert.equal(buildJudgeView(input(restarted, { lastEvent: refused }, both)).sendState, 'ready');
+  // A job saved before attempts were stored on it still counts.
+  assert.equal(buildJudgeView(input(restarted, { lastEvent: { ...refused, job: { ...base, attempt: undefined } } }, both)).sendState, 'failed');
+  const ok: OutboxEvent = { ...sentEv, job: base };
+  assert.equal(buildJudgeView(input(restarted, { lastEvent: ok, lastEventAt: 200, stateAt: 100 }, both)).sendState, 'ready');
+  assert.equal(buildJudgeView(input(withIds, { lastEvent: ok, lastEventAt: 200, stateAt: 100 }, both)).sendState, 'sent');
+});

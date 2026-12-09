@@ -51,7 +51,7 @@ test('nothing counted or locked: no question, no undo', async () => {
 
 // Phases (portal Dec 2026): section 0 (deductions, Freestyle technical) while the timer runs,
 // section 1 (presentation) after Stop; nothing after this judge has sent.
-function phased(lock: { locked?: boolean; accLocked: boolean; presLocked: boolean }, sendState = 'ready') {
+function phased(lock: { locked?: boolean; accLocked: boolean; presLocked: boolean }, sendState = 'ready', phase: string | null = null) {
   const calls: string[] = [];
   const local = {
     tap: (_c: unknown, _cn: unknown, code: string) => calls.push(`tap ${code}`),
@@ -59,7 +59,7 @@ function phased(lock: { locked?: boolean; accLocked: boolean; presLocked: boolea
     setItems: (_c: unknown, _cn: unknown, items: Record<string, number>) => calls.push(`items ${Object.keys(items).sort().join(',')}`),
   } as unknown as JudgeLocal;
   let confirming = false;
-  const v = { locked: false, ...lock, sendState, chung: { corner: 'SOLO', local: { ded: { FS_01: 1 }, items: {} }, closed: null } } as unknown as JudgeView;
+  const v = { locked: false, ...lock, sendState, phase, chung: { corner: 'SOLO', local: { ded: { FS_01: 1 }, items: {} }, closed: null } } as unknown as JudgeView;
   const m = makeModel({
     view: v, sheet: freestyleSheet, local, ctx: { ring: 'A', gameId: 'g', formNo: 1, corners: ['SOLO'] },
     confirming: false, setConfirming: (x) => { confirming = x; }, onSend: () => calls.push('send'),
@@ -100,7 +100,15 @@ test('after sending: nothing at all', () => {
 });
 
 test('Submit is refused while the timer runs', () => {
-  const { m, calls, confirming } = phased({ accLocked: false, presLocked: true }, 'afterStop');
+  const { m, calls, confirming } = phased({ accLocked: false, presLocked: true }, 'afterStop', 'ACCURACY');
+  m.pressSend();
+  m.confirmSend();
+  assert.equal(confirming(), false);
+  assert.deepEqual(calls, []);
+});
+
+test('a refusal seen while the timer runs offers no retry', () => {
+  const { m, calls, confirming } = phased({ accLocked: false, presLocked: true }, 'failed', 'ACCURACY');
   m.pressSend();
   m.confirmSend();
   assert.equal(confirming(), false);

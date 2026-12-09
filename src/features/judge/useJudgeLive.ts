@@ -1,45 +1,13 @@
 // Feeds the judge screens from the live stores: ring state, sheet, local taps, outbox.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Corner, Current } from '@/api/types';
-import { judgeLocal, loadSheet, outbox, outboxNotice, poller, retrySheet, session, sheetKey, sheets, texts, useLive, useOutbox, useSession, useTexts } from '@/live';
+import type { Corner } from '@/api/types';
+import { judgeLocal, loadSheet, outbox, outboxNotice, poller, retrySheet, sentLatch, sheetKey, sheets, texts, useLive, useOutbox, useSession, useTexts } from '@/live';
 import { confirm } from '@/ui/confirm';
 import { attemptKey, openCorners } from '@/live/judgeAthletes';
 import type { LocalCtx } from '@/live/judgeLocal';
 import { buildJudgeView } from '@/live/judgeView';
 import { useStore } from '@/live/useStore';
 import { makeModel, type JudgeModel } from './model';
-
-// One submit per form, as the portal: a form this tablet has sent (official, ring, game, form,
-// attempt) stays locked even when a state from before the send arrives later. A restart, re-perform
-// or rematch gives a new attempt, so only that opens scoring again; the server has no way to
-// reopen a sent score. Filled by store listeners (not while rendering) and kept outside the screen,
-// so leaving it and coming back, or a queued send going out meanwhile, is not forgotten.
-const sentForms = new Set<string>();
-const formId = (officialId: number | undefined, ring: string, cur: Current) =>
-  `${officialId ?? ''}|${ring}|${cur.gameId}|${cur.formNo ?? 1}|${attemptKey(cur)}`;
-let latching = false;
-function startSentLatch() {
-  if (latching) return;
-  latching = true;
-  const here = () => {
-    const pr = session.store.get().profile;
-    const cur = poller.store.get().state?.current;
-    return pr?.ring && cur ? { id: formId(pr.officialId, pr.ring, cur), pr, cur } : null;
-  };
-  poller.store.subscribe(() => {
-    const h = here();
-    if (h?.cur.my?.sent) sentForms.add(h.id);
-    // Back on the mat and not sent: a restart on a server without performanceId (same key). A state
-    // from before the send cannot say ON_MAT, since sending needs scoring open.
-    else if (h?.cur.stage === 'ON_MAT') sentForms.delete(h.id);
-  });
-  outboxNotice.subscribe(() => {
-    const e = outboxNotice.get().last;
-    const h = here();
-    if (h && e?.kind === 'sent' && e.job.ring === h.pr.ring && e.job.gameId === h.cur.gameId && e.job.formNo === (h.cur.formNo ?? 1)
-      && (e.job.officialId == null || e.job.officialId === h.pr.officialId)) sentForms.add(h.id);
-  });
-}
 
 export function useJudgeLive(): JudgeModel {
   const sess = useSession();
@@ -49,11 +17,11 @@ export function useJudgeLive(): JudgeModel {
   const tx = useTexts();
   const sh = useStore(sheets);
   useStore(judgeLocal.store);
+  const latched = useStore(sentLatch.store).keys;
   const [now, setNow] = useState(() => Date.now());
   const [confirming, setConfirming] = useState(false);
   const latest = useRef<JudgeModel | null>(null);
 
-  useEffect(startSentLatch, []);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
@@ -106,7 +74,7 @@ export function useJudgeLive(): JudgeModel {
     lastEventAt: note.at,
     stateAt: live.stateAt,
     sinceRecvMs: Math.max(0, now - live.stateAt),
-    sentLatch: !!cur && !!ring && sentForms.has(formId(p?.officialId, ring, cur)),
+    sentLatch: !!cur && !!ring && !!p && latched.has(sentLatch.keyFor(p.officialId, ring, cur)),
     t: texts.t,
   });
 
@@ -123,7 +91,7 @@ export function useJudgeLive(): JudgeModel {
       if (!ctx || !p) return;
       judgeLocal.cancelDraft();
       void outbox
-        .add({ ring: ctx.ring, gameId: ctx.gameId, formNo: ctx.formNo, scores: judgeLocal.payload(ctx), officialId: p.officialId })
+        .add({ ring: ctx.ring, gameId: ctx.gameId, formNo: ctx.formNo, scores: judgeLocal.payload(ctx), officialId: p.officialId, attempt: ctx.attempt })
         .then(() => poller.pollNow());
     },
     ask: confirm,

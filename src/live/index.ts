@@ -11,6 +11,7 @@ import { createMaintenance } from './maintenance';
 import { asyncStorageKV } from './kvAsync';
 import { createOutbox, type OutboxEvent } from './outbox';
 import { createRingPoller } from './ringState';
+import { createSentLatch } from './sentLatch';
 import { createSession } from './session';
 import { createStore } from './store';
 import { createTexts } from './texts';
@@ -104,6 +105,10 @@ export const poller = createRingPoller({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
 });
+
+/** Forms this tablet has sent (one submit per form). An intentional app-lifetime singleton, like the
+ *  stores it listens to; it clears itself when the official or the ring changes. */
+export const sentLatch = createSentLatch({ ring: poller.store, notice: outboxNotice, session: session.store });
 
 /** No ring on the server for this token: read the profile again; carry on if the official is still on
  *  a ring, otherwise go to the ring choice saying why (new competition day, or the seat was freed). */
