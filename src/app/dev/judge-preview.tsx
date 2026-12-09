@@ -1,6 +1,7 @@
 // Dev only: the judge screens drawn from fixtures, to check layouts without a PIN or server.
-// Switch the game kind and the phase with the small bar at the bottom left.
-import { Redirect } from 'expo-router';
+// Switch the game kind, the state and the scoring part with the small bar at the bottom left, or
+// open it with them: exp://…/--/dev/judge-preview?kind=freestyle&phase=open&part=pres
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { Corner } from '@/api/types';
@@ -13,17 +14,37 @@ import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { cutoffCurrent, freestyleCurrent, freestyleSheet, pkCurrent, recognizedSheet, ringState } from '@/live/__fixtures__/judge';
 import { createJudgeLocal, type LocalCtx } from '@/live/judgeLocal';
 import { buildJudgeView } from '@/live/judgeView';
+import { useTexts } from '@/live';
 import { useStore } from '@/live/useStore';
 import { confirm } from '@/ui/confirm';
 import { Txt } from '@/ui/primitives';
 
 type Kind = 'pk' | 'cutoff' | 'freestyle' | 'none';
 type Phase = 'open' | 'waiting' | 'paused' | 'sent' | 'offline';
+/** The part the server opens (portal Dec 2026): none = an older server without phases. */
+type Part = 'none' | 'acc' | 'pres';
+const KINDS: Kind[] = ['pk', 'cutoff', 'freestyle', 'none'];
+const PHASES: Phase[] = ['open', 'waiting', 'paused', 'sent', 'offline'];
+const PARTS: Part[] = ['none', 'acc', 'pres'];
+const pick = <T extends string>(list: T[], v: unknown, d: T): T => (list.includes(v as T) ? (v as T) : d);
 
 export default function JudgePreview() {
-  const [kind, setKind] = useState<Kind>('pk');
-  const [phase, setPhase] = useState<Phase>('open');
+  const q = useLocalSearchParams<{ kind?: string; phase?: string; part?: string }>();
+  const [kind, setKind] = useState<Kind>(() => pick(KINDS, q.kind, 'pk'));
+  const [phase, setPhase] = useState<Phase>(() => pick(PHASES, q.phase, 'open'));
+  const [part, setPart] = useState<Part>(() => pick(PARTS, q.part, 'none'));
   const [confirming, setConfirming] = useState(false);
+  useTexts();
+  // A new deep link to this screen sets the bar again.
+  const link = `${q.kind}|${q.phase}|${q.part}`;
+  const [seenLink, setSeenLink] = useState(link);
+  if (seenLink !== link) {
+    setSeenLink(link);
+    setKind(pick(KINDS, q.kind, 'pk'));
+    setPhase(pick(PHASES, q.phase, 'open'));
+    setPart(pick(PARTS, q.part, 'none'));
+    setConfirming(false);
+  }
   const local = useMemo(() => createJudgeLocal({ save: async () => {}, canSave: () => false, setTimer: (f, ms) => setTimeout(f, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) }), []);
   useStore(local.store);
   // Same rule as the real judge screen: PK is always landscape, the rest follow the device setting.
@@ -34,7 +55,12 @@ export default function JudgePreview() {
   const patch = phase === 'waiting' ? { scoringOpen: false, stage: 'ON_MAT', waiting: 'OPERATOR_START' as const }
     : phase === 'paused' ? { scoringOpen: false, waiting: 'PAUSED' as const }
       : phase === 'sent' ? { my: { sent: true } } : {};
-  const state = ringState(base, patch);
+  // Form time 1:30 + 10 s allowance. After Stop (presentation) the clock stands still (here over time, red) and scoring stays open.
+  const limits = { plannedSec: 90, allowanceSec: 10, overAfterSec: 100 };
+  const clock = part === 'pres'
+    ? { ...base?.clock, state: 'STOPPED', running: false, remainingMs: null, elapsedMs: 104000, ...limits }
+    : { ...base?.clock, state: 'RUNNING', running: true, remainingMs: null, elapsedMs: base?.clock?.elapsedMs ?? 30000, ...limits };
+  const state = ringState(base, { clock, phase: part === 'acc' ? 'ACCURACY' : part === 'pres' ? 'PRESENTATION' : null, ...patch });
   const sheet = kind === 'freestyle' ? freestyleSheet : recognizedSheet;
   const cur = state.current;
   const ctx: LocalCtx | null = cur ? { ring: 'A', gameId: cur.gameId, formNo: cur.formNo ?? 1, corners: cur.athletes.map((a) => a.corner) } : null;
@@ -46,8 +72,8 @@ export default function JudgePreview() {
   const j = makeModel({ view, sheet, local, ctx, confirming, setConfirming, onSend: () => setPhase('sent'), ask: confirm });
 
   const screen = view.mode === 'pk' ? <ScoringPK j={j} /> : view.mode === 'freestyle' ? <ScoringFreestyle j={j} /> : view.mode === 'cutoff' ? <ScoringCutoff j={j} /> : <Standby j={j} />;
-  const chip = (label: string, on: boolean, onPress: () => void) => (
-    <Pressable key={label} onPress={onPress} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: on ? '#f4c247' : '#17223d' }}>
+  const chip = (label: string, on: boolean, onPress: () => void, group = '') => (
+    <Pressable key={group + label} onPress={onPress} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: on ? '#f4c247' : '#17223d' }}>
       <Txt style={{ fontSize: 11, color: on ? '#1b1405' : '#eef2fb' }}>{label}</Txt>
     </Pressable>
   );
@@ -55,8 +81,9 @@ export default function JudgePreview() {
     <View style={{ flex: 1 }}>
       {screen}
       <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 4, maxWidth: 360, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' }}>
-        {(['pk', 'cutoff', 'freestyle', 'none'] as Kind[]).map((k) => chip(k, kind === k, () => { setKind(k); local.clear(); }))}
-        {(['open', 'waiting', 'paused', 'sent', 'offline'] as Phase[]).map((p) => chip(p, phase === p, () => setPhase(p)))}
+        {KINDS.map((k) => chip(k, kind === k, () => { setKind(k); local.clear(); }))}
+        {PHASES.map((p) => chip(p, phase === p, () => setPhase(p)))}
+        {PARTS.map((p) => chip(p, part === p, () => setPart(p), 'part:'))}
       </View>
     </View>
   );

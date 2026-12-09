@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SheetItem } from '@/api/types';
+import { texts, useTexts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { flag } from '@/ui/flag';
 import { MatchBar } from '@/ui/match';
 import { RuleBadge, Txt, f1 } from '@/ui/primitives';
 import { ScoreGrid } from '@/ui/scoreGrid';
-import { DeductionPad, LockBanner, ScoreChip, ScoreSummary, SendButton } from '@/ui/scoring';
+import { DIM, DeductionPad, LockBanner, ScoreChip, ScoreSummary, SendButton, SendNote, useFlash } from '@/ui/scoring';
 import { KeypadCapture, type KeypadAction } from '@/device/keypad';
 import { ConfirmSend } from './ConfirmSend';
 import { gridRows, keypadUndo, receiptTime, toTenths, fromTenths, type JudgeModel } from './model';
@@ -29,10 +30,21 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   const wide = width >= 700;
   const short = width > height && height < 520; // phone in landscape
   const [grid, setGrid] = useState<number | null>(null); // page to open: 0 Technical, 1 Presentation
+  const [flash, showFlash] = useFlash();
+  useTexts();
+  const t = texts.t;
   const v = j.view;
+  const { accLocked, presLocked } = v;
+  // Shut the grid as soon as the part it was opened for locks (Stop, Continue, sent, paused…).
+  const shutNow = `${accLocked}|${presLocked}`;
+  const [wasShut, setWasShut] = useState(shutNow);
+  if (wasShut !== shutNow) { setWasShut(shutNow); if (grid === 0 ? accLocked : grid === 1 ? presLocked : false) setGrid(null); }
   const chung = v.chung;
   if (!j.sheet || !chung) return null;
   const { locked, notice, sendState } = v;
+  // Dim only the part the phase shuts; a fully locked screen keeps its usual disabled look.
+  const dimAcc = accLocked && !locked;
+  const dimPres = presLocked && !locked;
   const { major, minor } = v.keys;
   const [secA, secB] = j.sheet.sections;
   const tech = secA.items ?? [];
@@ -44,16 +56,27 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   const ded = cl?.ded ?? 0;
   const total = cl?.ok ? cl.tot : null;
   const padH = short ? 130 : wide ? 180 : 120;
+  // The grid pages only the part(s) open now: technical while the timer runs, presentation after Stop, both without phases.
+  const gridPages = [
+    ...(accLocked ? [] : [{ sec: 0, title: `${secA.label} (${secA.max.toFixed(1)})`, rows: gridRows(tech, chung.local) }]),
+    ...(presLocked ? [] : [{ sec: 1, title: `${secB.label} (${presMax.toFixed(1)})`, rows: gridRows(pres, chung.local) }]),
+  ];
 
   const send = j.pressSend;
 
   // USB keypad: 7/9 = −0.3, 4/6 = −0.1 (either column), 1/3 = undo last, Enter = send.
+  // Refused keys say why, like the portal's toast.
   const onKeypad = (a: KeypadAction) => {
-    if (a.kind === 'send') { send(); return; }
+    if (a.kind === 'send') {
+      if (sendState === 'afterStop') showFlash(t('wl_submit_after_stop', 'You can submit after the operator stops the timer.'));
+      send();
+      return;
+    }
     if (a.kind === 'cancel' || locked) return;
+    if (accLocked) { showFlash(t('wl_acc_locked', 'Accuracy / technical are locked: the timer has stopped.')); return; }
     if (a.kind === 'undo') { const code = keypadUndo(chung.local, v.keys); if (code) j.undo('chung', code); return; }
     const k = a.kind === 'major' ? major : minor;
-    if (k) j.tap('chung', k.code);
+    if (k && chung.can[k.code]) j.tap('chung', k.code);
   };
 
   const pad = (kind: 'major' | 'minor') => {
@@ -62,26 +85,31 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
     return (
       <DeductionPad side="solo" kind={kind} value={Math.abs(d.value)} count={chung.local.ded[d.code] ?? 0} height={padH}
         countLeft={wide && kind === 'major'} style={wide ? { width: Math.min(200, Math.round(width * 0.16)) } : { flex: 1 }}
-        disabled={locked} onTap={() => j.tap('chung', d.code)} onUndo={() => j.askUndo('chung', d.code)} undoDisabled={locked} />
+        disabled={accLocked || !chung.can[d.code]} dim={dimAcc} onTap={() => j.tap('chung', d.code)} onUndo={() => j.askUndo('chung', d.code)} undoDisabled={accLocked || !!chung.closed} />
     );
   };
 
-  const section = (title: string, max: number, got: number | null, list: SheetItem[], page: number) => (
-    <View style={{ gap: space[2], flex: 1, minWidth: 0 }}>
-      <View style={[styles.secHead, { borderBottomColor: c.hairline }]}>
-        <Txt v="label" style={{ fontSize: 16 }}>{title} ({max.toFixed(1)})</Txt>
-        <Txt v="scoreMd" color="chungText" style={{ fontSize: 20 }}>{f1(got)}</Txt>
-      </View>
-      {list.map((it) => (
-        <View key={it.code} style={styles.crit}>
-          <Txt v="body" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{it.label}</Txt>
-          <View style={{ width: wide ? 96 : 84 }}>
-            <ScoreChip side="solo" compact label={it.label} value={toTenths(chung.local.items[it.code])} disabled={locked} onPress={() => setGrid(page)} />
-          </View>
+  const section = (title: string, max: number, got: number | null, list: SheetItem[], page: number) => {
+    // Section 0 (technical) opens while the timer runs, section 1 (presentation) after Stop.
+    const shut = page === 0 ? accLocked : presLocked;
+    const dim = page === 0 ? dimAcc : dimPres;
+    return (
+      <View style={{ gap: space[2], flex: 1, minWidth: 0 }}>
+        <View style={[styles.secHead, { borderBottomColor: c.hairline }, dim && { opacity: DIM }]}>
+          <Txt v="label" style={{ fontSize: 16 }}>{title} ({max.toFixed(1)})</Txt>
+          <Txt v="scoreMd" color="chungText" style={{ fontSize: 20 }}>{f1(got)}</Txt>
         </View>
-      ))}
-    </View>
-  );
+        {list.map((it) => (
+          <View key={it.code} style={styles.crit}>
+            <Txt v="body" numberOfLines={1} style={[{ flex: 1, minWidth: 0 }, dim && { opacity: DIM }]}>{it.label}</Txt>
+            <View style={{ width: wide ? 96 : 84 }}>
+              <ScoreChip side="solo" compact label={it.label} value={toTenths(chung.local.items[it.code])} disabled={shut || !!chung.closed} dim={dim} onPress={() => setGrid(page)} />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  };
 
   const items2 = (
     <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? space[5] : space[4], flex: 1, minWidth: 0 }}>
@@ -93,8 +121,8 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right']}>
       <KeypadCapture onAction={onKeypad} active={grid == null && !j.confirming} />
-      <MatchBar onHome={() => router.push('/ring-status')} compact={!wide || short} matchNo={v.gameNo} ring={wide ? `Ring ${v.ring}` : undefined} category={v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
-      {notice ? <LockBanner icon={notice.icon} text={notice.text} /> : null}
+      <MatchBar onHome={() => router.push('/ring-status')} compact={!wide || short} matchNo={v.gameNo} ring={wide ? t('wl_tab_ring', 'Ring {ring}', { ring: v.ring }) : undefined} category={v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} />
+      {flash ? <LockBanner icon="alert" bad text={flash} compact={short} /> : notice ? <LockBanner icon={notice.icon} text={notice.text} compact={short} /> : null}
       <View style={[styles.who, { backgroundColor: c.chungSoft }, short && { paddingVertical: 6 }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
@@ -107,8 +135,9 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
           {chung.athlete.members?.length ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{chung.athlete.members.join(' · ')}</Txt> : null}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Txt v="scoreHero" color={v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: short ? 26 : 34, lineHeight: short ? 26 : 34 }}>{v.clock.text}</Txt>
+          <Txt v="scoreHero" color={v.clock.over ? 'alertText' : v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: short ? 26 : 34, lineHeight: short ? 26 : 34 }}>{v.clock.text}</Txt>
           <Txt v="overline" color="inkMuted" style={{ fontSize: 10 }}>{v.formName}</Txt>
+          {wide && !short && v.clock.limit ? <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>{v.clock.limit}</Txt> : null}
         </View>
       </View>
 
@@ -130,25 +159,21 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
         </Txt>
       </ScrollView>
 
-      {v.sendError && sendState === 'failed' ? (
-        <Txt v="caption" color="alertText" style={{ textAlign: 'center', paddingHorizontal: space[4], paddingVertical: 6 }}>Not submitted: {v.sendError}</Txt>
-      ) : null}
       <View style={[styles.foot, { borderTopColor: c.hairline, paddingBottom: insets.bottom + space[3] }, wide && { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space[6] }]}>
         <ScoreSummary accuracy={techPts} presentation={presPts} deduction={ded} labels={[secA.label, secB.label]} compact />
-        {sendState === 'sent' ? (
-          <SendButton state="sent" compact detail={receiptTime(v.receiptAt)} style={wide ? { minWidth: 320 } : null} />
-        ) : (
-          <SendButton compact state={sendState} detail={total != null ? f1(total) : null} onPress={send} style={wide ? { minWidth: 320 } : null} />
-        )}
+        <View style={[styles.sendCol, wide && { flexShrink: 1, minWidth: 0 }]}>
+          {sendState === 'sent' ? (
+            <SendButton state="sent" compact detail={receiptTime(v.receiptAt)} style={wide ? { minWidth: 320 } : null} t={t} />
+          ) : (
+            <SendButton compact state={sendState} detail={total != null ? f1(total) : null} onPress={send} style={wide ? { minWidth: 320 } : null} t={t} />
+          )}
+          <SendNote state={sendState} error={v.sendError} t={t} style={styles.note} />
+        </View>
       </View>
 
-
-      {grid != null ? (
-        <ScoreGrid side="solo" title={`${chung.athlete.name} (${chung.athlete.nat})`} startPage={grid}
-          pages={[
-            { title: `${secA.label} (${secA.max.toFixed(1)})`, rows: gridRows(tech, chung.local) },
-            { title: `${secB.label} (${presMax.toFixed(1)})`, rows: gridRows(pres, chung.local) },
-          ]}
+      {grid != null && gridPages.length ? (
+        <ScoreGrid side="solo" title={`${chung.athlete.name} (${chung.athlete.nat})`} startPage={Math.max(0, gridPages.findIndex((p) => p.sec === grid))}
+          pages={gridPages}
           onOk={(vals) => { j.setItems('chung', fromTenths(vals)); setGrid(null); }}
           onClose={() => setGrid(null)} />
       ) : null}
@@ -164,4 +189,6 @@ const styles = StyleSheet.create({
   secHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', borderBottomWidth: 1, paddingBottom: 6 },
   crit: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   foot: { borderTopWidth: 1, paddingHorizontal: space[4], paddingTop: space[3], gap: 10 },
+  sendCol: { gap: 4 },
+  note: { paddingHorizontal: 0, paddingBottom: 0 },
 });

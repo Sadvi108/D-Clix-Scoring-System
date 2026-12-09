@@ -44,12 +44,21 @@ export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, c
   );
 }
 
-export function FormClock({ time, form, formNo = 1, formCount = 1, compact, running }: { time: string; form: string; formNo?: number; formCount?: number; compact?: boolean; running?: boolean }) {
+/**
+ * The judge's form clock. `over`: past form time + allowance, drawn red. `limit` ("Form time 1:30 ·
+ * +10 s allowance") is a small line under it, left out on a compact (phone) layout where it would not fit.
+ */
+export function FormClock({ time, form, formNo = 1, formCount = 1, compact, running, over, limit, formOf }: {
+  time: string; form: string; formNo?: number; formCount?: number; compact?: boolean; running?: boolean; over?: boolean; limit?: string;
+  /** "Form n of m" / "Form n" in the screen's language. */
+  formOf?: string;
+}) {
   return (
     <View style={{ alignItems: 'center', minWidth: compact ? 100 : 150 }}>
-      <Txt v="scoreHero" color={running ? 'goldText' : 'ink'} style={compact ? { fontSize: 34, lineHeight: 34 } : null} accessibilityRole="timer">{time}</Txt>
+      <Txt v="scoreHero" color={over ? 'alertText' : running ? 'goldText' : 'ink'} style={compact ? { fontSize: 34, lineHeight: 34 } : null} accessibilityRole="timer">{time}</Txt>
       <Txt v="overline" style={{ fontSize: compact ? 10 : 13, letterSpacing: 2 }}>{form}</Txt>
-      {!compact ? <Txt v="overline" color="inkMuted">{formCount > 1 ? `Form ${formNo} of ${formCount}` : `Form ${formNo}`}</Txt> : null}
+      {!compact ? <Txt v="overline" color="inkMuted">{formOf ?? (formCount > 1 ? `Form ${formNo} of ${formCount}` : `Form ${formNo}`)}</Txt> : null}
+      {!compact && limit ? <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>{limit}</Txt> : null}
     </View>
   );
 }

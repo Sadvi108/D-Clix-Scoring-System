@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { fill as english, type TextFn } from '@/live/textFn';
 import { useTheme } from '@/theme/ThemeContext';
 import { fonts, radius, space } from '@/theme/tokens';
 import { Icon, Txt, f1, type IconName } from './primitives';
@@ -11,8 +12,10 @@ type KeySide = 'chung' | 'hong' | 'solo';
  * The big deduction key. Each press is one TAP event; a firm haptic confirms it without looking.
  * The round counter in the corner shows how many of this deduction are recorded; tapping it removes one (per-type undo).
  */
-export function DeductionPad({ side, kind, value, count, disabled, onTap, onUndo, undoDisabled, height, style, countLeft }: {
+export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, onUndo, undoDisabled, height, style, countLeft }: {
   side: KeySide; kind: 'major' | 'minor'; value: number; count: number; disabled?: boolean; onTap: () => void; onUndo?: () => void; undoDisabled?: boolean; height: number; style?: StyleProp<ViewStyle>; countLeft?: boolean;
+  /** Shut by the scoring phase (portal `.lock-acc`): the whole key, counter included, fades to {@link DIM}. */
+  dim?: boolean;
 }) {
   const { c } = useTheme();
   // Cut-off ('solo') has one athlete and uses the blue (Chung) colour; red is PK only.
@@ -31,7 +34,7 @@ export function DeductionPad({ side, kind, value, count, disabled, onTap, onUndo
   const room = height - padTop - (noLabel ? 10 : 24);
   const big = Math.max(22, Math.min(64, Math.round(height * (kind === 'major' ? 0.36 : 0.42)), narrow ? Math.round(room * 0.9) : 64));
   return (
-    <View style={[{ height: height + 6 }, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+    <View style={[{ height: height + 6 }, style, dim && { opacity: DIM }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <View style={[StyleSheet.absoluteFill, { top: 6, borderRadius: radius.lg, backgroundColor: lip }]} />
       <Pressable
         accessibilityRole="button"
@@ -43,7 +46,7 @@ export function DeductionPad({ side, kind, value, count, disabled, onTap, onUndo
         }}
         style={({ pressed }) => [
           styles.key,
-          { height, backgroundColor: fill, opacity: disabled ? 0.4 : 1, transform: [{ translateY: pressed && !disabled ? 5 : 0 }] },
+          { height, backgroundColor: fill, opacity: disabled && !dim ? 0.4 : 1, transform: [{ translateY: pressed && !disabled ? 5 : 0 }] },
           narrow && { paddingTop: padTop },
         ]}
       >
@@ -101,16 +104,16 @@ export function CriterionStepper({ side, value, min, max, disabled, onChange, co
   );
 }
 
-/** A criterion value the judge taps to open the number grid (as on the judge tablet manual). */
-export function ScoreChip({ side, value, disabled, onPress, compact, label }: {
-  side: KeySide; value: number | null; disabled?: boolean; onPress: () => void; compact?: boolean; label: string;
+/** A criterion value the judge taps to open the number grid (as on the judge tablet manual). `dim`: shut by the scoring phase. */
+export function ScoreChip({ side, value, disabled, dim, onPress, compact, label }: {
+  side: KeySide; value: number | null; disabled?: boolean; dim?: boolean; onPress: () => void; compact?: boolean; label: string;
 }) {
   const { c } = useTheme();
   const fill = side === 'hong' ? c.hong : c.chung;
   return (
     // Not picked yet: outlined 0.0. Picked: filled with the value.
     <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value == null ? 'not scored yet' : f1(value / 10)}. Tap to score`} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.chip, { height: compact ? 44 : 52, backgroundColor: value == null ? 'transparent' : fill, borderWidth: 2, borderColor: fill, borderStyle: value == null ? 'dashed' : 'solid', opacity: disabled ? 0.55 : pressed ? 0.8 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }]}>
+      style={({ pressed }) => [styles.chip, { height: compact ? 44 : 52, backgroundColor: value == null ? 'transparent' : fill, borderWidth: 2, borderColor: fill, borderStyle: value == null ? 'dashed' : 'solid', opacity: dim ? DIM : disabled ? 0.55 : pressed ? 0.8 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }]}>
       <Txt v="scoreLg" color={value == null ? (side === 'hong' ? 'hongText' : 'chungText') : '#ffffff'} style={{ fontSize: compact ? 24 : 28, lineHeight: compact ? 28 : 32, opacity: value == null ? 0.6 : 1 }}>{f1((value ?? 0) / 10)}</Txt>
     </Pressable>
   );
@@ -148,21 +151,24 @@ export function ScoreSummary({ accuracy, presentation, deduction, compact, align
 }
 
 export type SendState = 'incomplete' | 'ready' | 'confirm' | 'sending' | 'sent' | 'failed' | 'paused' | 'waiting' | 'afterStop';
-const SEND: Record<SendState, { label: string; icon: IconName; off?: boolean }> = {
-  incomplete: { label: 'Score every item to submit', icon: 'pencil', off: true },
-  ready: { label: 'Submit', icon: 'send' },
-  confirm: { label: 'Tap again to confirm', icon: 'check' },
-  sending: { label: 'Submitting…', icon: 'refresh', off: true },
-  sent: { label: 'Submitted · locked', icon: 'lock', off: true },
-  failed: { label: 'Not submitted — tap to retry', icon: 'alert' },
-  paused: { label: 'Paused · scoring locked', icon: 'pause', off: true },
-  waiting: { label: 'Waiting for the operator', icon: 'clock', off: true },
-  afterStop: { label: 'You can submit after the operator stops the timer.', icon: 'clock', off: true },
+/** Server text key and English fallback of each button state (portal screens/judge.js `buildSend`). */
+const SEND: Record<SendState, { key: string; en: string; icon: IconName; off?: boolean }> = {
+  incomplete: { key: 'set_all', en: 'Score every item to submit', icon: 'pencil', off: true },
+  ready: { key: 'wl_submit', en: 'Submit', icon: 'send' },
+  confirm: { key: 'confirm', en: 'Tap again to confirm', icon: 'check' },
+  sending: { key: 'wl_submitting', en: 'Submitting…', icon: 'refresh', off: true },
+  sent: { key: 'wl_sent_btn', en: 'Submitted · locked', icon: 'lock', off: true },
+  failed: { key: 'wl_sub_fail', en: 'Not submitted — tap to retry', icon: 'alert' },
+  paused: { key: 'wl_clk_PAUSED', en: 'Paused · scoring locked', icon: 'pause', off: true },
+  waiting: { key: 'wl_waiting_start', en: 'Waiting for the operator', icon: 'clock', off: true },
+  // Short on purpose (a landscape phone cuts long labels): the reason shows under it in SendNote.
+  afterStop: { key: 'wl_submit', en: 'Submit', icon: 'clock', off: true },
 };
 
-export function SendButton({ state, label, detail, onPress, compact, style }: { state: SendState; label?: string; detail?: string | null; onPress?: () => void; compact?: boolean; style?: StyleProp<ViewStyle> }) {
+export function SendButton({ state, label, detail, onPress, compact, style, t = english }: { state: SendState; label?: string; detail?: string | null; onPress?: () => void; compact?: boolean; style?: StyleProp<ViewStyle>; t?: TextFn }) {
   const { c } = useTheme();
   const s = SEND[state];
+  const text = label ?? t(s.key, s.en);
   const look = {
     incomplete: { bg: c.surfaceRaised, fg: c.inkMuted, border: c.controlBorder, dashed: true },
     ready: { bg: c.gold, fg: c.onGold, border: c.gold, dashed: false },
@@ -177,7 +183,7 @@ export function SendButton({ state, label, detail, onPress, compact, style }: { 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label ?? s.label}
+      accessibilityLabel={text}
       accessibilityState={{ disabled: !!s.off }}
       disabled={s.off}
       onPress={() => {
@@ -192,7 +198,7 @@ export function SendButton({ state, label, detail, onPress, compact, style }: { 
       ]}
     >
       {state === 'sending' ? <ActivityIndicator color={look.fg} /> : <Icon name={s.icon} size={22} color={look.fg} />}
-      <Txt v="heading" color={look.fg} style={{ fontFamily: fonts.sansBold, fontSize: compact ? 16 : 18 }} numberOfLines={1}>{label ?? s.label}</Txt>
+      <Txt v="heading" color={look.fg} style={{ fontFamily: fonts.sansBold, fontSize: compact ? 16 : 18 }} numberOfLines={1}>{text}</Txt>
       {detail ? (
         <View style={[styles.detail, { borderLeftColor: look.fg }]}>
           <Txt v="scoreLg" color={look.fg} style={{ fontSize: compact ? 22 : 26, lineHeight: compact ? 24 : 28 }}>{detail}</Txt>
@@ -202,7 +208,49 @@ export function SendButton({ state, label, detail, onPress, compact, style }: { 
   );
 }
 
+/**
+ * The line under the Submit button, as the portal shows it: why Submit waits while the timer runs,
+ * why a send failed, or (with `showSent`) the receipt. Wraps instead of cutting off on a phone.
+ */
+export function SendNote({ state, error, receipt, showSent, t = english, style }: {
+  state: SendState; error?: string | null; receipt?: string | null; showSent?: boolean; t?: TextFn; style?: StyleProp<ViewStyle>;
+}) {
+  let text: string | null = null;
+  let color: 'inkMuted' | 'alertText' | 'okText' = 'inkMuted';
+  if (state === 'afterStop') text = t('wl_submit_after_stop', 'You can submit after the operator stops the timer.');
+  else if (state === 'failed' && error) {
+    text = `${t('wl_sub_fail', 'Not submitted')}: ${error} · ${t('wl_sub_retry', 'Nothing was lost. Check the connection and press Submit again.')}`;
+    color = 'alertText';
+  } else if (state === 'sent' && showSent) {
+    text = `${t('wl_sub_done', 'Received by the server')}${receipt ? ` · ${receipt}` : ''}. ${t('lock_notice', 'Changes now need the chief referee.')}`;
+    color = 'okText';
+  }
+  if (!text) return null;
+  return (
+    <View style={[styles.note, style]} accessibilityRole={color === 'alertText' ? 'alert' : undefined}>
+      <Txt v="caption" color={color} style={{ textAlign: 'center', fontSize: 12, lineHeight: 16 }}>{text}</Txt>
+    </View>
+  );
+}
+
+/** Opacity of a part the scoring phase shuts (portal judge.css `.lock-acc` / `.lock-pres`: .3). */
+export const DIM = 0.35;
+
+/** A short message in place of the banner (the portal's toast), e.g. when a USB key is refused. */
+export function useFlash(ms = 2500) {
+  const [text, setText] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const show = useCallback((s: string) => {
+    setText(s);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setText(null), ms);
+  }, [ms]);
+  return [text, show] as const;
+}
+
 const styles = StyleSheet.create({
+  note: { paddingHorizontal: space[4], paddingBottom: 6 },
   key: { borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: 2 },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2], marginHorizontal: space[4], marginTop: space[2], paddingVertical: 10, paddingHorizontal: space[4], borderRadius: radius.md, borderWidth: 1.5 },
   undo: { position: 'absolute', borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
@@ -216,14 +264,20 @@ const styles = StyleSheet.create({
   detail: { borderLeftWidth: 1.5, paddingLeft: space[3] },
 });
 
-/** Full-width notice under the match bar while the judge cannot score (paused by the operator). */
-export function LockBanner({ text, icon = 'pause' }: { text: string; icon?: IconName }) {
+/**
+ * Full-width notice under the match bar while the judge cannot score (paused by the operator). `bad`: a refused key.
+ * `compact` (phone in landscape): a slimmer bar with smaller text, so the long phase notices leave room for the keys.
+ */
+export function LockBanner({ text, icon = 'pause', bad, compact }: { text: string; icon?: IconName; bad?: boolean; compact?: boolean }) {
   const { c } = useTheme();
-  const ok = icon === 'check';
+  const ok = icon === 'check' && !bad;
+  const fg = bad ? c.alertText : ok ? c.okText : c.goldText;
   return (
-    <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: ok ? c.okSoft : c.goldSoft, borderColor: ok ? c.ok : c.gold }]}>
-      <Icon name={icon} size={18} color={ok ? c.okText : c.goldText} />
-      <Txt v="label" color={ok ? 'okText' : 'goldText'} style={{ flexShrink: 1 }}>{text}</Txt>
+    <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: bad ? c.alertSoft : ok ? c.okSoft : c.goldSoft, borderColor: bad ? c.alert : ok ? c.ok : c.gold },
+      compact && { marginTop: 4, paddingVertical: 4, paddingHorizontal: space[3], borderWidth: 1 }]}>
+      <Icon name={icon} size={compact ? 14 : 18} color={fg} />
+      <Txt v="label" color={bad ? 'alertText' : ok ? 'okText' : 'goldText'} numberOfLines={compact ? 2 : undefined}
+        style={[{ flexShrink: 1 }, compact && { fontSize: 12, lineHeight: 15 }]}>{text}</Txt>
     </View>
   );
 }
