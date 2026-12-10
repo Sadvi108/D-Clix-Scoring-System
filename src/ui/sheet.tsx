@@ -7,8 +7,9 @@ import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { Icon, Txt } from './primitives';
 
-export function CenterSheet({ title, subtitle, onClose, onScrim, children, width = 520 }: { title: string; subtitle?: string; onClose: () => void;
-  /** A tap beside the card; `onClose` when left out. */ onScrim?: () => void; children: ReactNode; width?: number }) {
+export function CenterSheet({ title, subtitle, onClose, onScrim, children, footer, width = 520 }: { title: string; subtitle?: string; onClose: () => void;
+  /** A tap beside the card; `onClose` when left out. */ onScrim?: () => void; children: ReactNode;
+  /** Kept below the scrolling body, so the actions stay on screen on short (landscape phone) screens. */ footer?: ReactNode; width?: number }) {
   const { c } = useTheme();
   const { height } = useWindowDimensions();
   return (
@@ -26,6 +27,7 @@ export function CenterSheet({ title, subtitle, onClose, onScrim, children, width
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={texts.t('wl_close', 'Close')} hitSlop={10}><Icon name="close" size={22} color={c.inkMuted} /></Pressable>
           </View>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space[3] }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          {footer}
         </View>
       </View>
       </KeyboardAvoidingView>

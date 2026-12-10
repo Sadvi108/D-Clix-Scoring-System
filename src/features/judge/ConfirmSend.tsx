@@ -27,7 +27,13 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
   const [first, second] = j.sheet.sections;
   const keys = first.keys ?? [];
   return (
-    <CenterSheet title={t('wl_rev_title', 'Check your scores')} subtitle={`${t('game', 'Game')} ${v.gameNo} · ${v.formName}${v.formCount > 1 ? ` · ${t('form_of', 'Form {n} of {m}', { n: v.formNo, m: v.formCount })}` : ''}`} onClose={j.cancelSend} width={pk ? 620 : 460}>
+    <CenterSheet title={t('wl_rev_title', 'Check your scores')} subtitle={`${t('game', 'Game')} ${v.gameNo} · ${v.formName}${v.formCount > 1 ? ` · ${t('form_of', 'Form {n} of {m}', { n: v.formNo, m: v.formCount })}` : ''}`} onClose={j.cancelSend} width={pk ? 620 : 460}
+      footer={
+        <View style={{ flexDirection: 'row', gap: space[3], justifyContent: 'flex-end' }}>
+          <Button label={t('wl_rev_edit', 'Back to edit')} variant="secondary" onPress={j.cancelSend} />
+          <Button label={t('wl_rev_send', 'Confirm and submit')} icon="send" onPress={j.confirmSend} style={{ minWidth: 160 }} />
+        </View>
+      }>
       <KeypadCapture onAction={(a) => { if (a.kind === 'send') j.confirmSend(); else if (a.kind === 'cancel') j.cancelSend(); }} />
       <View style={{ flexDirection: 'row', gap: space[3] }}>
         {sides.map((sd) => {
@@ -50,10 +56,6 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
         })}
       </View>
       <Txt v="caption" color="inkMuted">{t('lock_notice', LOCK_NOTICE)}</Txt>
-      <View style={{ flexDirection: 'row', gap: space[3], justifyContent: 'flex-end' }}>
-        <Button label={t('wl_rev_edit', 'Back to edit')} variant="secondary" onPress={j.cancelSend} />
-        <Button label={t('wl_rev_send', 'Confirm and submit')} icon="send" onPress={j.confirmSend} style={{ minWidth: 160 }} />
-      </View>
     </CenterSheet>
   );
 }
