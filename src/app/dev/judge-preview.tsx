@@ -14,7 +14,7 @@ import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { cutoffCurrent, freestyleCurrent, freestyleSheet, pkCurrent, recognizedSheet, ringState } from '@/live/__fixtures__/judge';
 import { createJudgeLocal, type LocalCtx } from '@/live/judgeLocal';
 import { buildJudgeView } from '@/live/judgeView';
-import { useTexts } from '@/live';
+import { texts, useTexts } from '@/live';
 import { useStore } from '@/live/useStore';
 import { confirm } from '@/ui/confirm';
 import { Txt } from '@/ui/primitives';
@@ -70,7 +70,7 @@ export default function JudgePreview() {
   const view = buildJudgeView({
     state, seat: 2, conn: phase !== 'offline', sheet,
     local: (c: Corner) => (ctx ? local.get(ctx, c) : { ded: {}, items: {} }),
-    queued: false, lastEvent: null, lastEventAt: 0, stateAt: 0, sinceRecvMs: 0,
+    queued: false, lastEvent: null, lastEventAt: 0, stateAt: 0, sinceRecvMs: 0, t: texts.t,
   });
   const j = makeModel({ view, sheet, local, ctx, confirming, setConfirming, onSend: () => setPhase('sent'), ask: confirm });
 
