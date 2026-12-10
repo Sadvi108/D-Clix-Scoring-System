@@ -3,9 +3,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { ApiError } from '@/api/client';
 import { ChiefShell } from '@/features/chief/ChiefShell';
 import { afterClaim, api, session, texts, useSession, useTexts } from '@/live';
+import { errorText } from '@/live/errorText';
 import { overviewCards, type RingCard, type Tone } from '@/live/chiefView';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
@@ -20,6 +20,7 @@ export default function AllRings() {
 
 function Rings() {
   useTexts();
+  const t = texts.t;
   const router = useRouter();
   const p = useSession().profile;
   const { width } = useWindowDimensions();
@@ -30,7 +31,8 @@ function Rings() {
 
   async function open(ring: string) {
     if (p?.ring && p.ring.toUpperCase() !== ring.toUpperCase()) {
-      const yes = await confirm({ title: 'Change ring?', message: `Move from Ring ${p.ring} to Ring ${ring}?`, ok: 'Move', cancel: 'Cancel' });
+      const where = (r: string) => `${t('ring', 'Ring')} ${r}`;
+      const yes = await confirm({ title: t('wl_chg_q', 'Change ring or seat?'), message: t('wl_chg_text', 'You will leave {from} and take {to}. Send or discard any score you are entering first.', { from: where(p.ring), to: where(ring) }), ok: t('wl_chg_ok', 'Change'), cancel: t('cancel', 'Cancel') });
       if (!yes) return;
     }
     setBusy(ring); setErr(null);
@@ -38,7 +40,7 @@ function Rings() {
       if (!p?.ring || p.ring.toUpperCase() !== ring.toUpperCase()) { await session.claim(ring); afterClaim(); }
       router.dismissTo('/referee');
     } catch (e) {
-      if (!session.handleError(e)) setErr(e instanceof ApiError ? e.message : String(e));
+      if (!session.handleError(e)) setErr(errorText(e, t));
     } finally {
       setBusy(null);
     }
@@ -48,8 +50,8 @@ function Rings() {
   return (
     <>
       <View style={{ gap: 2 }}>
-        <Txt v="title" style={{ fontSize: 26 }}>All rings</Txt>
-        <Txt v="caption" color="inkMuted">{data ? `Game day ${data.date} · updates every 3 s.` : 'Loading…'} Open a ring to run its console.</Txt>
+        <Txt v="title" style={{ fontSize: 26 }}>{t('wl_tab_all', 'All rings')}</Txt>
+        <Txt v="caption" color="inkMuted">{data ? data.date : t('wl_loading', 'Loading…')}</Txt>
       </View>
       <Notice text={err ?? (error && !data ? error : null)} />
       <View style={styles.grid}>
@@ -59,24 +61,25 @@ function Rings() {
           </View>
         ))}
       </View>
-      {data && !cards.length ? <Txt v="body" color="inkMuted">No rings on this game day.</Txt> : null}
+      {data && !cards.length ? <Txt v="body" color="inkMuted">{t('wl_no_rings', 'No ring has games on {date}.', { date: data.date })}</Txt> : null}
     </>
   );
 }
 
 function Card({ rc, busy, disabled, onOpen, onHistory }: { rc: RingCard; busy: boolean; disabled: boolean; onOpen: () => void; onHistory: () => void }) {
   const { c } = useTheme();
+  const tx = texts.t;
   const tone: Record<Tone, { bg: string; fg: string }> = {
     ok: { bg: c.okSoft, fg: c.okText }, warn: { bg: c.goldSoft, fg: c.goldText }, bad: { bg: c.alertSoft, fg: c.alertText }, idle: { bg: 'transparent', fg: c.inkMuted },
   };
   const t = tone[rc.tone];
-  const op = rc.operator === 'online' ? { text: 'Operator online', color: 'okText' as const } : rc.operator === 'offline' ? { text: 'Operator offline', color: 'alertText' as const } : { text: 'No operator', color: 'inkMuted' as const };
+  const op = rc.operator === 'online' ? { text: tx('wl_op_online', 'online'), color: 'okText' as const } : rc.operator === 'offline' ? { text: tx('wl_op_offline', 'offline'), color: 'alertText' as const } : { text: tx('wl_op_none2', 'none'), color: 'inkMuted' as const };
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: rc.mine ? c.gold : c.hairline }]}>
       <View style={styles.head}>
-        <Txt v="title" style={{ fontSize: 24 }}>Ring {rc.ring}</Txt>
+        <Txt v="title" style={{ fontSize: 24 }}>{tx('ring', 'Ring')} {rc.ring}</Txt>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {rc.tie ? <View style={[styles.pill, { backgroundColor: c.alertSoft, borderColor: c.alertSoft }]}><Txt v="overline" color="alertText" style={{ fontSize: 10 }}>Tie</Txt></View> : null}
+          {rc.tie ? <View style={[styles.pill, { backgroundColor: c.alertSoft, borderColor: c.alertSoft }]}><Txt v="overline" color="alertText" style={{ fontSize: 10 }}>{tx('wl_tie', 'Tie')}</Txt></View> : null}
           <View style={[styles.pill, { backgroundColor: t.bg, borderColor: rc.tone === 'idle' ? c.controlBorder : t.bg }]}>
             {rc.tone === 'ok' ? <View style={[styles.dot, { backgroundColor: c.ok }]} /> : null}
             <Txt v="overline" color={t.fg} style={{ fontSize: 10 }}>{rc.state}</Txt>
@@ -84,21 +87,17 @@ function Card({ rc, busy, disabled, onOpen, onHistory }: { rc: RingCard; busy: b
         </View>
       </View>
       {rc.game ? <Txt v="label" numberOfLines={1}>{rc.game}</Txt> : null}
-      <Txt v="caption" color="inkMuted" numberOfLines={1}>{rc.detail}{rc.mine ? ' · open on this tablet' : ''}</Txt>
+      <Txt v="caption" color="inkMuted" numberOfLines={1}>{rc.detail}</Txt>
       <View style={[styles.track, { backgroundColor: c.surfaceSunken }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: rc.pct }}>
         <View style={{ width: `${rc.pct}%`, height: '100%', backgroundColor: c.ok, borderRadius: 4 }} />
       </View>
-      <View style={{ flexDirection: 'row', gap: space[5] }}>
-        <Txt v="caption" color="inkMuted"><Txt v="scoreMd" style={{ fontSize: 24 }}>{rc.done}</Txt>  games done</Txt>
-        <Txt v="caption" color="inkMuted"><Txt v="scoreMd" style={{ fontSize: 24 }}>{rc.left}</Txt>  left</Txt>
-      </View>
-      <View style={{ flexDirection: 'row', gap: space[4], flexWrap: 'wrap' }}>
-        <View style={styles.who}><Icon name="flag" size={14} color={c[op.color]} /><Txt v="caption" color={op.color}>{op.text}</Txt></View>
-        <View style={styles.who}><Icon name="users" size={14} color={c.inkMuted} /><Txt v="caption" color="inkMuted">Referees {rc.judgesOnline} online / {rc.judgesSignedIn} signed in</Txt></View>
+      <View style={styles.who}>
+        <Icon name="flag" size={14} color={c[op.color]} />
+        <Txt v="caption" color="inkMuted" style={{ flex: 1 }}>{tx('wl_ov_stats', 'Done {d} · left {l} · operator {op} · judges {a}/{b} online', { d: rc.done, l: rc.left, op: op.text, a: rc.judgesOnline, b: rc.judgesSignedIn })}</Txt>
       </View>
       <View style={{ flexDirection: 'row', gap: space[2] }}>
-        <View style={{ flex: 1 }}><Button label={busy ? 'Opening…' : rc.mine ? 'Back to ring' : 'Open ring'} icon="chevron" variant={rc.mine ? 'primary' : 'secondary'} size="lg" block disabled={disabled} onPress={onOpen} /></View>
-        <Button icon="list" accessibilityLabel={`History of Ring ${rc.ring}`} variant="secondary" size="lg" onPress={onHistory} />
+        <View style={{ flex: 1 }}><Button label={busy ? '…' : tx('wl_open_ring', 'Open this ring')} icon="chevron" variant={rc.mine ? 'primary' : 'secondary'} size="lg" block disabled={disabled} onPress={onOpen} /></View>
+        <Button icon="list" accessibilityLabel={`${tx('wl_tab_hist', 'History')} ${tx('ring', 'Ring')} ${rc.ring}`} variant="secondary" size="lg" onPress={onHistory} />
       </View>
     </View>
   );

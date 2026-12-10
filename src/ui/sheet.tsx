@@ -2,6 +2,7 @@
 // taps made during an animation can be dropped on tablets.
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { texts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { Icon, Txt } from './primitives';
@@ -12,7 +13,7 @@ export function CenterSheet({ title, subtitle, onClose, onScrim, children, width
   const { height } = useWindowDimensions();
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onScrim ?? onClose} accessibilityLabel="Close" />
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onScrim ?? onClose} accessibilityLabel={texts.t('wl_close', 'Close')} />
       {/* The reason box sits right above OK: the card moves up with the keyboard so OK stays visible. */}
       <KeyboardAvoidingView style={StyleSheet.absoluteFill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none">
       <View style={styles.wrap} pointerEvents="box-none">
@@ -22,7 +23,7 @@ export function CenterSheet({ title, subtitle, onClose, onScrim, children, width
               <Txt v="title">{title}</Txt>
               {subtitle ? <Txt v="caption" color="inkMuted">{subtitle}</Txt> : null}
             </View>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={22} color={c.inkMuted} /></Pressable>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={texts.t('wl_close', 'Close')} hitSlop={10}><Icon name="close" size={22} color={c.inkMuted} /></Pressable>
           </View>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space[3] }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>

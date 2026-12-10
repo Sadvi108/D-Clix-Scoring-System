@@ -18,10 +18,11 @@ export default function Rounds() {
 
 function List() {
   useTexts();
+  const t = texts.t;
   const router = useRouter();
   const { c } = useTheme();
   const { data, error } = usePolled(() => api.rounds(), 5000, []);
-  const v = data ? roundsView(data, texts.t) : null;
+  const v = data ? roundsView(data, t) : null;
   const row = (key: string, title: string, sub: string, onPress: () => void, right?: React.ReactNode, pct?: number) => (
     <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={onPress}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.surfaceRaised : c.surface, borderColor: c.hairline }]}>
@@ -37,11 +38,11 @@ function List() {
   return (
     <>
       <View style={{ gap: 2 }}>
-        <Txt v="title" style={{ fontSize: 26 }}>Rounds</Txt>
-        <Txt v="caption" color="inkMuted">{data ? `Game day ${data.date}. ` : ''}Tap a cut-off round for its ranking, or a PK game for its details.</Txt>
+        <Txt v="title" style={{ fontSize: 26 }}>{t('tab_rounds', 'Rounds')}</Txt>
+        <Txt v="caption" color="inkMuted">{data ? data.date : ''}</Txt>
       </View>
       <Notice text={error && !data ? error : null} />
-      {!v ? <Txt v="body" color="inkMuted">Loading…</Txt> : v.empty ? <Txt v="body" color="inkMuted">No rounds on this game day.</Txt> : null}
+      {!v ? <Txt v="body" color="inkMuted">{t('wl_loading', 'Loading…')}</Txt> : v.empty ? <Txt v="body" color="inkMuted">{t('wl_res_none', 'No cut-off round has games on {date}.', { date: data?.date ?? '' })}</Txt> : null}
       {v?.pk.map((grp) => (
         <View key={grp.title} style={{ gap: space[2] }}>
           <Txt v="overline" color="inkMuted" style={{ marginTop: space[2] }}>{grp.title}</Txt>
@@ -51,11 +52,11 @@ function List() {
       {/* Cut-off rounds by state (portal Dec 2026): Confirm now, Ongoing, Upcoming, Completed, with medals. */}
       {v?.groups.map((grp) => (
         <View key={grp.state} style={{ gap: space[2] }}>
-          <Txt v="overline" color={grp.state === 'AWAITING' ? 'alertText' : 'inkMuted'} style={{ marginTop: space[2] }}>Cut-off rounds · {grp.title}</Txt>
+          <Txt v="overline" color={grp.state === 'AWAITING' ? 'alertText' : 'inkMuted'} style={{ marginTop: space[2] }}>{t('wl_cutoff', 'Cut-off')} · {grp.title}</Txt>
           {grp.rounds.map((r) => row(String(r.roundId), r.title, r.medals ? `${r.sub}\n${r.medals}` : r.sub, () => router.push({ pathname: '/results', params: { round: String(r.roundId) } }),
             <View style={{ gap: 4, alignItems: 'flex-end' }}>
               <ToneTag label={r.stateTag.label} tone={r.stateTag.tone} />
-              {r.decided ? <ToneTag label="Qualified" tone="ok" /> : null}
+              {r.decided ? <ToneTag label={t('wl_res_qualified', 'Qualified')} tone="ok" /> : null}
             </View>, r.pct))}
         </View>
       ))}

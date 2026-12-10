@@ -5,17 +5,17 @@ import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError } from '@/api/client';
 import type { Rings } from '@/api/types';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
-import { afterClaim, api, session, texts, useRingNeeded, useSession } from '@/live';
+import { afterClaim, api, session, texts, useRingNeeded, useSession, useTexts } from '@/live';
+import { errorText } from '@/live/errorText';
 import { homeFor } from '@/live/routes';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { confirm } from '@/ui/confirm';
 import { Button, Icon, RuleBadge, Txt } from '@/ui/primitives';
 
-const ROLE_KEY = { JUDGE: ['role_JUDGE', 'Judge'], OPERATOR: ['role_OPERATOR', 'Ring operator'], CHIEF: ['role_CHIEF', 'Chief referee'] } as const;
+const ROLE_KEY = { JUDGE: ['role_JUDGE', 'Judge'], OPERATOR: ['role_OPERATOR', 'Ring operator'], CHIEF: ['role_CHIEF', 'RIC'] } as const;
 
 export default function RingsScreen() {
   useFreeOrientation();
@@ -23,6 +23,7 @@ export default function RingsScreen() {
   const { c } = useTheme();
   const sess = useSession();
   const need = useRingNeeded();
+  useTexts(); // draw again when the language changes
   const t = texts.t;
   const { width } = useWindowDimensions();
   const wide = width >= 700;
@@ -31,7 +32,7 @@ export default function RingsScreen() {
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { const r = await api.rings(); setRings(r); setErr(null); } catch (e) { if (!session.handleError(e)) setErr(e instanceof ApiError ? e.message : String(e)); }
+    try { const r = await api.rings(); setRings(r); setErr(null); } catch (e) { if (!session.handleError(e)) setErr(errorText(e, texts.t)); }
   }, []);
   // The ring picker keeps itself up to date while it is shown (a new game day, games added, seats taken
   // or freed): every 4 s, and it redraws only when the list changed (portal Dec 2026).
@@ -40,11 +41,11 @@ export default function RingsScreen() {
     let last = '';
     const tick = () => api.rings().then(
       (r) => { if (!live) return; const sig = JSON.stringify(r); if (sig !== last) { last = sig; setRings(r); } setErr(null); },
-      (e) => { if (live && !session.handleError(e)) setErr(e instanceof ApiError ? e.message : String(e)); },
+      (e) => { if (live && !session.handleError(e)) setErr(errorText(e, texts.t)); },
     );
     void tick();
-    const t = setInterval(() => void tick(), 4000);
-    return () => { live = false; clearInterval(t); };
+    const timer = setInterval(() => void tick(), 4000);
+    return () => { live = false; clearInterval(timer); };
   }, []);
 
   if (sess.status === 'booting') {
@@ -66,7 +67,7 @@ export default function RingsScreen() {
       afterClaim();
       router.replace(homeFor(prof));
     } catch (e) {
-      if (!session.handleError(e)) setErr(e instanceof ApiError ? e.message : String(e));
+      if (!session.handleError(e)) setErr(errorText(e, texts.t));
       void load();
     } finally {
       setBusy(null);
@@ -77,9 +78,9 @@ export default function RingsScreen() {
     const same = p.ring && p.ring.toUpperCase() === ring.toUpperCase() && ((p.seat == null && !seat) || (seat != null && p.seat === seat));
     if (!p.ring || same) { void claim(ring, seat); return; }
     const yes = await confirm({
-      title: t('wl_chg_q', 'Change ring?'),
-      message: t('wl_chg_text', 'Move from {from} to {to}?', { from: where(p.ring, p.seat), to: where(ring, seat) }),
-      ok: t('wl_chg_ok', 'Move'),
+      title: t('wl_chg_q', 'Change ring or seat?'),
+      message: t('wl_chg_text', 'You will leave {from} and take {to}. Send or discard any score you are entering first.', { from: where(p.ring, p.seat), to: where(ring, seat) }),
+      ok: t('wl_chg_ok', 'Change'),
       cancel: t('cancel', 'Cancel'),
     });
     if (yes) void claim(ring, seat);
@@ -88,7 +89,7 @@ export default function RingsScreen() {
   async function signOut() {
     const yes = await confirm({
       title: t('wl_so_q', 'Sign out?'),
-      message: t('wl_so_text', 'You will need your PIN to sign in again.'),
+      message: t('wl_so_text', 'You will leave your ring and seat and need your PIN to sign in again. Send your scores first.'),
       ok: t('sign_out', 'Sign out'),
       cancel: t('cancel', 'Cancel'),
       destructive: true,
@@ -119,11 +120,11 @@ export default function RingsScreen() {
           <View style={[styles.err, { backgroundColor: c.alertSoft, borderColor: c.alert }]} accessibilityRole="alert">
             <Icon name="alert" size={18} color={c.alertText} />
             <Txt v="body" color="alertText" style={{ flex: 1 }}>{err}</Txt>
-            <Button label={t('wl_retry', 'Try again')} variant="secondary" onPress={() => { void load(); }} />
+            <Button label={'Try again'} variant="secondary" onPress={() => { void load(); }} />
           </View>
         ) : null}
         {!rings ? <Txt v="body" color="inkMuted">{t('wl_loading_rings', 'Loading rings…')}</Txt> : null}
-        {rings && !rings.rings.length ? <Txt v="body" color="inkMuted">{t('wl_no_rings', 'No rings are scheduled for {date}.', { date: rings.date })}</Txt> : null}
+        {rings && !rings.rings.length ? <Txt v="body" color="inkMuted">{t('wl_no_rings', 'No ring has games on {date}.', { date: rings.date })}</Txt> : null}
         <View style={[styles.grid, { flexDirection: wide ? 'row' : 'column' }]}>
           {rings?.rings.map((g) => {
             const mine = p.ring?.toUpperCase() === g.ring.toUpperCase();
@@ -131,7 +132,7 @@ export default function RingsScreen() {
               <View key={g.ring} style={[styles.ring, { backgroundColor: c.surface, borderColor: mine ? c.gold : c.hairline }, wide && { flexBasis: '31%', flexGrow: 1 }]}>
                 <View style={styles.head}>
                   <Txt v="title" style={{ fontSize: 22 }}>{t('ring', 'Ring')} {g.ring}</Txt>
-                  <RuleBadge tone={g.operatorTaken ? 'approved' : 'unconfigured'} label={g.operatorTaken ? t('wl_op_in', 'Operator in') : t('wl_op_none', 'No operator')} />
+                  <RuleBadge tone={g.operatorTaken ? 'approved' : 'unconfigured'} label={g.operatorTaken ? t('wl_op_in', 'operator in') : t('wl_op_none', 'no operator')} />
                 </View>
                 {p.role === 'JUDGE' ? (
                   <View style={styles.seats} accessibilityRole="radiogroup" accessibilityLabel={`${t('ring', 'Ring')} ${g.ring}`}>
@@ -148,7 +149,7 @@ export default function RingsScreen() {
                             borderStyle: taken ? 'dashed' : 'solid',
                           }]}>
                           <Txt v="scoreMd" color={s.mine ? 'onGold' : taken ? 'inkMuted' : 'ink'} style={{ fontSize: 22 }}>{loading ? '…' : `J${s.seat}`}</Txt>
-                          <Txt v="caption" color={s.mine ? 'onGold' : 'inkMuted'} style={{ fontSize: 10 }}>{s.mine ? t('wl_you', 'You') : taken ? t('wl_taken', 'Taken') : t('wl_free', 'Free')}</Txt>
+                          <Txt v="caption" color={s.mine ? 'onGold' : 'inkMuted'} style={{ fontSize: 10 }}>{s.mine ? 'You' : taken ? 'Taken' : 'Free'}</Txt>
                         </Pressable>
                       );
                     })}

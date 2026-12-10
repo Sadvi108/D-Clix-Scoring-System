@@ -17,11 +17,11 @@ import { confirm } from '@/ui/confirm';
 import { Button, Icon, StatusPill, Txt, type IconName } from '@/ui/primitives';
 
 export type ChiefTab = 'rings' | 'history' | 'rounds' | 'day';
-const TABS: { id: ChiefTab; label: string; icon: IconName; href: '/chief' | '/chief/history' | '/chief/rounds' | '/chief/day' }[] = [
-  { id: 'rings', label: 'All rings', icon: 'menu', href: '/chief' },
-  { id: 'history', label: 'History', icon: 'list', href: '/chief/history' },
-  { id: 'rounds', label: 'Rounds', icon: 'award', href: '/chief/rounds' },
-  { id: 'day', label: 'Day end', icon: 'check', href: '/chief/day' },
+const TABS: { id: ChiefTab; key: string; en: string; icon: IconName; href: '/chief' | '/chief/history' | '/chief/rounds' | '/chief/day' }[] = [
+  { id: 'rings', key: 'wl_tab_all', en: 'All rings', icon: 'menu', href: '/chief' },
+  { id: 'history', key: 'wl_tab_hist', en: 'History', icon: 'list', href: '/chief/history' },
+  { id: 'rounds', key: 'tab_rounds', en: 'Rounds', icon: 'award', href: '/chief/rounds' },
+  { id: 'day', key: 'wl_tab_day', en: 'Day end', icon: 'check', href: '/chief/day' },
 ];
 /** Chief-only pages: All rings and Day end. */
 const CHIEF_ONLY: ChiefTab[] = ['rings', 'day'];
@@ -52,19 +52,21 @@ function Frame({ tab, children }: { tab: ChiefTab; children: ReactNode }) {
   const link = useLinkPill();
   const p = useSession().profile;
   const [menu, setMenu] = useState(false);
+  useTexts(); // draw again when the language changes
+  const t = texts.t;
   const chief = p?.role === 'CHIEF';
   // Rounds waiting for the chief to confirm who goes through: a count on the Rounds tab (portal Dec 2026).
   const liveState = useLive().state;
   const pend = chief ? liveState?.pending?.count ?? 0 : 0;
   const nav = (
     <View style={[styles.nav, !wide && { paddingHorizontal: space[4], paddingBottom: space[2] }]} accessibilityRole="tablist">
-      {TABS.filter((t) => chief || !CHIEF_ONLY.includes(t.id)).map((t) => {
-        const on = t.id === tab;
+      {TABS.filter((x) => chief || !CHIEF_ONLY.includes(x.id)).map((x) => {
+        const on = x.id === tab;
         return (
-          <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => router.dismissTo(t.href)}
+          <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => router.dismissTo(x.href)}
             style={({ pressed }) => [styles.tab, { backgroundColor: on ? c.ink : pressed ? c.surfaceRaised : c.surface, borderColor: on ? c.ink : c.controlBorder }, !wide && { flex: 1 }]}>
-            <Icon name={t.icon} size={16} color={on ? c.surface : c.ink} />
-            <Txt v="label" color={on ? c.surface : t.id === 'rounds' && pend ? 'alertText' : 'ink'}>{t.label}{t.id === 'rounds' && pend ? ` (${pend})` : ''}</Txt>
+            <Icon name={x.icon} size={16} color={on ? c.surface : c.ink} />
+            <Txt v="label" color={on ? c.surface : x.id === 'rounds' && pend ? 'alertText' : 'ink'}>{t(x.key, x.en)}{x.id === 'rounds' && pend ? ` (${pend})` : ''}</Txt>
           </Pressable>
         );
       })}
@@ -74,15 +76,15 @@ function Frame({ tab, children }: { tab: ChiefTab; children: ReactNode }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right']}>
       <View style={[styles.head, { backgroundColor: c.surface, borderBottomColor: c.hairline }]}>
         <View style={styles.bar}>
-          <Pressable onPress={() => router.dismissTo(p?.ring ? (chief ? '/referee' : '/operator') : '/rings')} accessibilityRole="button" accessibilityLabel="Back to the ring console" hitSlop={8}
+          <Pressable onPress={() => router.dismissTo(p?.ring ? (chief ? '/referee' : '/operator') : '/rings')} accessibilityRole="button" accessibilityLabel={t('tab_console', 'Ring desk')} hitSlop={8}
             style={({ pressed }) => [styles.round, { borderColor: c.hairline, backgroundColor: pressed ? c.surfaceRaised : 'transparent' }]}>
             <Icon name="menu" size={20} />
-            {wide ? <Txt v="label">Console</Txt> : null}
+            {wide ? <Txt v="label">{t('tab_console', 'Ring desk')}</Txt> : null}
           </Pressable>
-          <Txt v="title" style={{ fontSize: wide ? 22 : 18 }}>{chief ? 'Chief referee' : 'Ring operator'}</Txt>
+          <Txt v="title" style={{ fontSize: wide ? 22 : 18 }}>{chief ? t('role_CHIEF', 'RIC') : t('role_OPERATOR', 'Ring operator')}</Txt>
           {wide ? nav : <View style={{ flex: 1 }} />}
           <StatusPill status={link} compact={!wide} />
-          <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Account and settings" hitSlop={6}
+          <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel={p?.name ?? t('signed_in_as', 'Signed in as')} hitSlop={6}
             style={({ pressed }) => [styles.avatar, { borderColor: c.controlBorder, backgroundColor: pressed ? c.surfaceRaised : c.surface }]}>
             <Icon name="user" size={20} color={c.ink} />
           </Pressable>
@@ -100,6 +102,7 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
   const { c } = useTheme();
   const p = useSession().profile;
   const tx = useTexts();
+  const t = texts.t;
   const row = (label: string, right: ReactNode, sub?: string) => (
     <View style={[styles.row, { borderBottomColor: c.hairline }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -110,7 +113,7 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
     </View>
   );
   async function signOut() {
-    const yes = await confirm({ title: 'Sign out?', message: 'This tablet signs out of the chief referee account.', ok: 'Sign out', cancel: 'Cancel' });
+    const yes = await confirm({ title: t('wl_so_q', 'Sign out?'), message: t('wl_so_text', 'You will leave your ring and seat and need your PIN to sign in again. Send your scores first.'), ok: t('sign_out', 'Sign out'), cancel: t('cancel', 'Cancel') });
     if (!yes) return;
     onClose();
     await session.logout();
@@ -118,19 +121,19 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
   }
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityLabel={t('wl_close', 'Close')} />
       <SafeAreaView style={styles.menuWrap} pointerEvents="box-none">
         <View style={[styles.menu, { backgroundColor: c.surface, borderColor: c.hairline }]} accessibilityViewIsModal>
           <View style={[styles.row, { borderBottomColor: c.hairline }]}>
             <View style={[styles.avatar, { borderColor: c.gold, backgroundColor: c.goldSoft }]}><Icon name="user" size={20} color={c.goldText} /></View>
             <View style={{ flex: 1 }}>
-              <Txt v="heading">{p?.name ?? 'Chief referee'}</Txt>
-              <Txt v="caption" color="inkMuted">Chief referee · {p?.ring ? `Ring ${p.ring}` : 'no ring open'}</Txt>
+              <Txt v="heading">{p?.name ?? t('role_CHIEF', 'RIC')}</Txt>
+              <Txt v="caption" color="inkMuted">{p?.role ? t(`role_${p.role}`, p.role) : ''}{p?.ring ? ` · ${t('wl_tab_ring', 'Ring {ring}', { ring: p.ring })}` : ''}</Txt>
             </View>
           </View>
-          {row('PK colours', <SidesButton />, 'Which colour is on the left of this screen')}
+          {row(t('swap_short', 'Swap sides'), <SidesButton />, 'Which colour is on the left of this screen')}
           {row('Screen direction', <OrientationPicker />, 'Landscape by default')}
-          {tx.languages.length >= 2 ? row('Language', (
+          {tx.languages.length >= 2 ? row(t('language', 'Language'), (
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: 230 }}>
               {tx.languages.map((l) => {
                 const on = l.code === tx.lang;
@@ -143,8 +146,8 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
               })}
             </View>
           )) : null}
-          {row('Ring', <Button label="Change ring" icon="chevron" variant="secondary" onPress={() => { onClose(); router.push('/rings'); }} />, 'Open another ring on this tablet')}
-          <Button label="Sign out" icon="signout" variant="danger" block onPress={() => void signOut()} />
+          {row(t('ring', 'Ring'), <Button label={t('wl_ring_seat', 'Ring / seat')} icon="chevron" variant="secondary" onPress={() => { onClose(); router.push('/rings'); }} />)}
+          <Button label={t('sign_out', 'Sign out')} icon="signout" variant="danger" block onPress={() => void signOut()} />
         </View>
       </SafeAreaView>
     </Modal>

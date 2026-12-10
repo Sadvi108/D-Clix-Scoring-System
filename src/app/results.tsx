@@ -3,13 +3,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { ApiError } from '@/api/client';
 import { ChiefShell } from '@/features/chief/ChiefShell';
 import { ActionSheet } from '@/features/console/ActionSheet';
 import { FormsSheet, type Ask } from '@/features/console/sheets';
 import { ToneTag } from '@/features/chief/ToneTag';
-import { api, session, useSession } from '@/live';
+import { api, session, texts, useSession, useTexts } from '@/live';
 import { resultsView } from '@/live/chiefView';
+import { errorText } from '@/live/errorText';
 import { usePolled } from '@/live/usePolled';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
@@ -23,6 +23,8 @@ export default function ResultsScreen() {
 }
 
 function Results() {
+  useTexts();
+  const t = texts.t;
   const router = useRouter();
   const { c } = useTheme();
   const role = useSession().profile?.role ?? 'OPERATOR';
@@ -37,25 +39,30 @@ function Results() {
   const [settle, setSettle] = useState<number | null>(null);
   const [forms, setForms] = useState(false);
   const [asking, setAsking] = useState<Ask | null>(null);
-  const back = <Button label="‹  Rounds" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chief/rounds'))} />;
+  const back = <Button label={t('wl_res_back', '← Back to rounds')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chief/rounds'))} />;
   if (!valid) return <>{back}<Txt v="body" color="inkMuted">Choose a round from the Rounds tab.</Txt></>;
-  if (!data) return <>{back}<Notice text={error} />{error ? null : <Txt v="body" color="inkMuted">Loading…</Txt>}</>;
-  const v = resultsView(data, role);
+  if (!data) return <>{back}<Notice text={error} />{error ? null : <Txt v="body" color="inkMuted">{t('wl_loading', 'Loading…')}</Txt>}</>;
+  const v = resultsView(data, role, t);
 
   async function qualify() {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      const yes = await confirm({ title: 'Confirm the qualifiers?', message: data!.byFlight ? `${data!.qualifyCount ?? ''} athletes will go through: the best of each flight. Then generate the next round's list in TMS (Generate List).` : `${data!.qualifyCount ?? ''} athletes go through. The next round list is then generated in TMS.`, ok: 'Confirm qualifiers', cancel: 'Cancel' });
+      const n = data!.qualifyCount ?? '';
+      const yes = await confirm({
+        title: t('wl_res_confirm_q', 'Confirm the qualifiers?'),
+        message: data!.byFlight ? t('wl_res_confirm_text_flight', "{n} athletes will go through: the best of each flight. Then generate the next round's list in TMS (Generate List).", { n }) : t('wl_res_confirm_text', "The top {n} go through. Then generate the next round's list in TMS (Generate List).", { n }),
+        ok: t('wl_res_confirm', 'Confirm qualifiers'), cancel: t('cancel', 'Cancel'),
+      });
       if (!yes) return;
       setMsg(null);
       const r = await api.qualify(roundId);
       if (r.results) setData(r.results);
-      setMsg({ text: 'Qualifiers confirmed.', tone: 'ok' });
+      setMsg({ text: t('wl_res_done', 'Qualifiers confirmed'), tone: 'ok' });
     } catch (e) {
       session.handleError(e);
-      setMsg({ text: e instanceof ApiError ? e.message : String(e), tone: 'alert' });
+      setMsg({ text: errorText(e, t), tone: 'alert' });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -71,7 +78,7 @@ function Results() {
     setBusy(true);
     try {
       setSettle(null);
-      const yes = await confirm({ ...question, cancel: 'Cancel' });
+      const yes = await confirm({ ...question, cancel: t('cancel', 'Cancel') });
       if (!yes) return;
       setMsg(null);
       const r = await api.roundTie(roundId, body);
@@ -79,7 +86,7 @@ function Results() {
       setMsg({ text: done, tone: 'ok' });
     } catch (e) {
       session.handleError(e);
-      setMsg({ text: e instanceof ApiError ? e.message : String(e), tone: 'alert' });
+      setMsg({ text: errorText(e, t), tone: 'alert' });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -92,10 +99,11 @@ function Results() {
     setBusy(true);
     try {
       const r = await fn();
-      setMsg({ text: typeof done === 'function' ? done(r) : done ?? 'Done', tone: 'ok' });
+      const text = typeof done === 'function' ? done(r) : done;
+      setMsg(text ? { text, tone: 'ok' } : null);
     } catch (e) {
       session.handleError(e);
-      setMsg({ text: e instanceof ApiError ? e.message : String(e), tone: 'alert' });
+      setMsg({ text: errorText(e, t), tone: 'alert' });
     } finally {
       setBusy(false);
       reload();
@@ -105,8 +113,8 @@ function Results() {
   const group = me ? data.rows.filter((x) => x.tie && x.rank === me.rank) : [];
   const canRematch = !!data.canRematch && (data.forms ?? []).length > 0 && !group.some((x) => x.rematch);
 
-  const cell = (t: string, w: number | 'flex', opts: { bold?: boolean; muted?: boolean } = {}) => (
-    <Txt v={opts.bold ? 'label' : 'body'} color={opts.muted ? 'inkMuted' : 'ink'} numberOfLines={1} style={w === 'flex' ? { flex: 1, minWidth: 140 } : { width: w, textAlign: 'right' }}>{t}</Txt>
+  const cell = (text: string, w: number | 'flex', opts: { bold?: boolean; muted?: boolean } = {}) => (
+    <Txt v={opts.bold ? 'label' : 'body'} color={opts.muted ? 'inkMuted' : 'ink'} numberOfLines={1} style={w === 'flex' ? { flex: 1, minWidth: 140 } : { width: w, textAlign: 'right' }}>{text}</Txt>
   );
   return (
     <>
@@ -118,7 +126,7 @@ function Results() {
         </View>
       </View>
       {msg ? <Notice text={msg.text} tone={msg.tone} /> : null}
-      {v.canForms ? <Button label="Change round forms" variant="secondary" disabled={busy} onPress={() => setForms(true)} style={{ alignSelf: 'flex-start' }} /> : null}
+      {v.canForms ? <Button label={t('wl_rf_btn', 'Change round forms')} variant="secondary" disabled={busy} onPress={() => setForms(true)} style={{ alignSelf: 'flex-start' }} /> : null}
       {forms ? <FormsSheet v={{ gameId: null }} run={run} ask={ask} onClose={() => setForms(false)} mode="round" roundId={roundId} /> : null}
       {asking ? (
         <ActionSheet title={asking.title} text={asking.text} reason={asking.reason} reasonRequired={asking.reasonRequired} okLabel={asking.okLabel} danger={asking.danger}
@@ -128,8 +136,8 @@ function Results() {
         <ScrollView horizontal contentContainerStyle={{ minWidth: '100%' }}>
           <View style={{ flex: 1, minWidth: 620 }}>
             <View style={[styles.tr, { backgroundColor: c.surfaceSunken }]}>
-              {cell('Rank', 56, { muted: true })}<View style={{ width: space[3] }} />{cell('Athlete', 'flex', { muted: true })}
-              {cell('Total', 80, { muted: true })}{cell(v.partLabel, 70, { muted: true })}{cell('Pres', 70, { muted: true })}<View style={{ width: 120 }} />
+              {cell(v.rankLabel, 56, { muted: true })}<View style={{ width: space[3] }} />{cell(v.athleteLabel, 'flex', { muted: true })}
+              {cell(v.totalLabel, 80, { muted: true })}{cell(v.partLabel, 70, { muted: true })}{cell(v.presLabel, 70, { muted: true })}<View style={{ width: 120 }} />
             </View>
             {v.rows.map((r) => (
               <View key={r.entryId} style={[styles.tr, { borderTopWidth: 1, borderTopColor: c.hairline }]}>
@@ -141,11 +149,11 @@ function Results() {
                   <Txt v={r.bold ? 'label' : 'body'} numberOfLines={1}>{r.name}</Txt>
                   {r.team ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{r.team}</Txt> : null}
                   {r.rematch ? <Txt v="caption" color="goldText" numberOfLines={1}>{r.rematch}</Txt> : null}
-                  {r.canSettle ? <View style={{ alignSelf: 'flex-start', marginTop: 4 }}><Button label="Settle tie" variant="secondary" disabled={busy} onPress={() => setSettle(r.entryId)} /></View> : null}
+                  {r.canSettle ? <View style={{ alignSelf: 'flex-start', marginTop: 4 }}><Button label={t('wl_res_settle', 'Settle tie')} variant="secondary" disabled={busy} onPress={() => setSettle(r.entryId)} /></View> : null}
                 </View>
                 {cell(r.total, 80, { bold: true })}{cell(r.part, 70)}{cell(r.presentation, 70)}
                 <View style={{ width: 120, flexDirection: 'row', justifyContent: 'flex-end', gap: 4 }}>
-                  {r.tie ? <ToneTag label="Tie" tone="bad" /> : null}
+                  {r.tie ? <ToneTag label={t('wl_tie', 'Tie')} tone="bad" /> : null}
                   {r.tag ? <ToneTag label={r.tag.label} tone={r.tag.tone} /> : null}
                 </View>
               </View>
@@ -155,24 +163,24 @@ function Results() {
       </Panel>
       {v.footer ? <Txt v="body" color={v.footer.tone === 'bad' ? 'alertText' : v.footer.tone === 'ok' ? 'okText' : 'inkMuted'}>{v.footer.text}</Txt> : null}
       {me ? (
-        <CenterSheet title={`Settle tie · rank ${me.rank ?? '—'}`} subtitle="Choose who is placed first, or order a rematch." onClose={() => setSettle(null)}>
+        <CenterSheet title={`${t('wl_res_settle', 'Settle tie')} · ${t('wl_tie_rank', 'Rank {n}', { n: me.rank ?? '—' })}`} subtitle={t('wl_res_settle_sub', 'Needed only when the tie changes who goes through or who gets a medal. A rematch is scored on its own and the first score is kept.')} onClose={() => setSettle(null)}>
           {group.map((a) => (
             <Button key={a.entryId} label={[a.name, a.team].filter(Boolean).join(' · ')} variant="secondary" block disabled={busy}
-              onPress={() => void settleTie({ choice: 'WINNER', entryId: a.entryId }, { title: `Place ${a.name} first?`, message: 'This athlete is placed before the others in the tie.', ok: 'Place first' }, 'Tie settled')} />
+              onPress={() => void settleTie({ choice: 'WINNER', entryId: a.entryId }, { title: t('wl_tie_win_q', 'Choose {name} as the winner?', { name: a.name }), message: t('wl_res_win_text', 'This athlete is placed before the others in the tie.'), ok: t('wl_tie_win_ok', 'Choose winner') }, t('wl_tie_win_done', 'Tie decided'))} />
           ))}
           {canRematch ? (
             <>
-              <Txt v="overline" color="inkMuted" style={{ marginTop: space[2] }}>Or order a rematch on</Txt>
+              <Txt v="overline" color="inkMuted" style={{ marginTop: space[2] }}>{t('wl_tie_rm_form', 'Form for the rematch')}</Txt>
               {(data.forms ?? []).map((f) => (
-                <Button key={f.formNo} label={`Form ${f.formNo}${f.name ? ` · ${f.name}` : ''}`} variant="secondary" block disabled={busy}
-                  onPress={() => void settleTie({ choice: 'REMATCH', entryId: me.entryId, formNo: f.formNo }, { title: 'Order a rematch?', message: 'The tied athletes perform the chosen form again. Only the rematch score separates them; the first scores are kept. Their games return to the mat.', ok: 'Order a rematch' }, 'Rematch ordered')} />
+                <Button key={f.formNo} label={`${t('wl_form_n', 'Form {n}', { n: f.formNo })}${f.name ? ` · ${f.name}` : ''}`} variant="secondary" block disabled={busy}
+                  onPress={() => void settleTie({ choice: 'REMATCH', entryId: me.entryId, formNo: f.formNo }, { title: t('wl_tie_rm_q', 'Order a rematch?'), message: t('wl_tie_rm_text', 'The tied athletes perform the chosen form again. Only the rematch score separates them; the first scores are kept. Their games return to the mat.'), ok: t('wl_tie_rm_ok', 'Order rematch') }, t('wl_tie_rm_done', 'Rematch ordered'))} />
               ))}
             </>
           ) : null}
-          <Button label="Cancel" variant="ghost" block onPress={() => setSettle(null)} />
+          <Button label={t('cancel', 'Cancel')} variant="ghost" block onPress={() => setSettle(null)} />
         </CenterSheet>
       ) : null}
-      {v.showConfirm ? <Button label={busy ? 'Confirming…' : 'Confirm qualifiers'} icon="check" size="lg" disabled={busy || !v.canConfirm} onPress={() => void qualify()} /> : null}
+      {v.showConfirm ? <Button label={busy ? t('wl_loading', 'Loading…') : t('wl_res_confirm', 'Confirm qualifiers')} icon="check" size="lg" disabled={busy || !v.canConfirm} onPress={() => void qualify()} /> : null}
     </>
   );
 }

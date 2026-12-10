@@ -1,5 +1,6 @@
 // A yes/no question that works on the web too, where Alert.alert does nothing.
 import { Alert, Platform } from 'react-native';
+import { texts } from '@/live';
 
 export interface ConfirmOptions {
   title: string;
@@ -9,7 +10,7 @@ export interface ConfirmOptions {
   destructive?: boolean;
 }
 
-export function confirm({ title, message, ok, cancel = 'Cancel', destructive }: ConfirmOptions): Promise<boolean> {
+export function confirm({ title, message, ok, cancel = texts.t('cancel', 'Cancel'), destructive }: ConfirmOptions): Promise<boolean> {
   if (Platform.OS === 'web') {
     return Promise.resolve(typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`));
   }

@@ -8,7 +8,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { DevicePrefs } from '@/ui/DevicePrefs';
-import { session, texts, useLive, useOutbox, useRingNeeded, useSession } from '@/live';
+import { session, texts, useLive, useOutbox, useRingNeeded, useSession, useTexts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { confirm } from '@/ui/confirm';
@@ -24,6 +24,7 @@ export default function RingStatus() {
   const live = useLive();
   const box = useOutbox();
   const need = useRingNeeded();
+  useTexts(); // draw again when the language changes
   const t = texts.t;
 
   useEffect(() => { if (need.needed) router.replace('/rings'); }, [need.needed, router]);
@@ -39,7 +40,7 @@ export default function RingStatus() {
   async function signOut() {
     const yes = await confirm({
       title: t('wl_so_q', 'Sign out?'),
-      message: t('wl_so_text', 'You will need your PIN to sign in again.'),
+      message: t('wl_so_text', 'You will leave your ring and seat and need your PIN to sign in again. Send your scores first.'),
       ok: t('sign_out', 'Sign out'),
       cancel: t('cancel', 'Cancel'),
       destructive: true,
@@ -65,32 +66,32 @@ export default function RingStatus() {
           <Button label={t('sign_out', 'Sign out')} icon="signout" variant="secondary" onPress={() => { void signOut(); }} />
         </View>
         <Txt v="caption" color={live.conn ? 'inkMuted' : 'alertText'}>
-          {live.conn ? t('hb_online', 'Online') : t('offline_banner_staff', 'Offline')} · {t('last_sync', 'Last sync')} {hms(live.lastSync)}
+          {live.conn ? t('hb_online', 'Online') : t('hb_offline', 'Offline')} · {t('last_sync', 'Last sync')} {hms(live.lastSync)}
         </Txt>
 
         <DevicePrefs />
 
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline }]}>
-          <Txt v="overline" color="inkMuted">Signed in</Txt>
+          <Txt v="overline" color="inkMuted">{t('signed_in_as', 'Signed in as')}</Txt>
           {row('Name', p.name)}
-          {row('Role', p.role)}
+          {row('Role', t(`role_${p.role}`, p.role))}
           {row('Tournament', p.tournament.name)}
-          {row('Date', p.date)}
+          {row(t('date', 'Date'), p.date)}
         </View>
 
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline }]}>
           <Txt v="overline" color="inkMuted">Current game</Txt>
-          {!st ? <Txt v="body" color="inkMuted">{t('wl_loading', 'Loading…')}</Txt> : !cur ? <Txt v="body" color="inkMuted">{t('wl_no_game', 'No game on the mat')}</Txt> : (
+          {!st ? <Txt v="body" color="inkMuted">{t('wl_loading', 'Loading…')}</Txt> : !cur ? <Txt v="body" color="inkMuted">{t('wl_no_game_mat', 'No game on the mat')}</Txt> : (
             <>
-              {row('Game', `${cur.gameNo} (${cur.gameId})`)}
+              {row(t('game', 'Game'), `${cur.gameNo} (${cur.gameId})`)}
               {row('Kind', `${cur.kind}${cur.free ? ' · Freestyle' : ''} · ${cur.method}`)}
               {row('Stage', `${cur.stage}${cur.waiting ? ` · ${cur.waiting}` : ''}`)}
               {row('Scoring open', cur.scoringOpen ? 'yes' : 'no')}
-              {row('Form', `${cur.formNo ?? '—'} of ${cur.forms.length} · ${cur.forms.find((f) => f.formNo === cur.formNo)?.name ?? ''}`)}
-              {row('Clock', cur.clock ? `${cur.clock.state} · ${cur.clock.remainingMs != null ? Math.ceil(cur.clock.remainingMs / 1000) + ' s left' : Math.floor(cur.clock.elapsedMs / 1000) + ' s'}` : null)}
+              {row(t('form', 'Form'), `${t('form_of', 'Form {n} of {m}', { n: cur.formNo ?? '—', m: cur.forms.length })} · ${cur.forms.find((f) => f.formNo === cur.formNo)?.name ?? ''}`)}
+              {row(t('clock', 'Clock'), cur.clock ? `${cur.clock.state} · ${cur.clock.remainingMs != null ? Math.ceil(cur.clock.remainingMs / 1000) + ' s left' : Math.floor(cur.clock.elapsedMs / 1000) + ' s'}` : null)}
               {row('Athletes', cur.athletes.map((a) => `${a.corner} ${a.name}${a.team ? ` (${a.team})` : ''}`).join(' · '))}
               {cur.my ? row('My score', cur.my.sent ? 'sent' : cur.my.draft?.length ? 'draft saved' : 'not started') : null}
-              {cur.submissions ? row('Judges sent', `${cur.submissions.sent} / ${cur.submissions.total}`) : null}
+              {cur.submissions ? row(t('stage_JUDGES_SENT', 'Judges sent'), `${cur.submissions.sent} / ${cur.submissions.total}`) : null}
             </>
           )}
         </View>
@@ -98,14 +99,14 @@ export default function RingStatus() {
         {st?.seats?.length ? (
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline }]}>
             <Txt v="overline" color="inkMuted">Seats</Txt>
-            {st.seats.map((s) => row(`J${s.seat}`, `${s.online ? 'online' : 'offline'}${s.status ? ` · ${s.status}` : ''}${s.unsent ? ` · ${s.unsent} unsent` : ''}${s.device ? ` · ${s.device}` : ''}`))}
+            {st.seats.map((s) => row(`J${s.seat}`, `${s.online ? t('wl_op_online', 'online') : t('wl_op_offline', 'offline')}${s.status ? ` · ${s.status}` : ''}${s.unsent ? ` · ${t('tile_unsent', '{n} unsent', { n: s.unsent })}` : ''}${s.device ? ` · ${s.device}` : ''}`))}
           </View>
         ) : null}
 
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline }]}>
           <Txt v="overline" color="inkMuted">Queue and outbox</Txt>
-          {row('Previous', st?.previous?.length ?? 0)}
-          {row('Next', (st?.next ?? st?.queue ?? []).map((g) => g.gameNo).join(', '))}
+          {row(t('wl_previous', 'Previous'), st?.previous?.length ?? 0)}
+          {row(t('wl_next', 'Next'), (st?.next ?? st?.queue ?? []).map((g) => g.gameNo).join(', '))}
           {row('Display mode', st?.display?.mode)}
           {row('Scores waiting to send', box.jobs.length)}
           {row('State version', st?.version)}

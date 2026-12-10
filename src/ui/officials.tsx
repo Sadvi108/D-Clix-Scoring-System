@@ -1,19 +1,22 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { texts, useTexts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { Icon, Txt, f1, type IconName } from './primitives';
 
 export type JudgeState = 'waiting' | 'scoring' | 'sent' | 'offline';
-const JS: Record<JudgeState, { icon: IconName; label: string }> = {
-  waiting: { icon: 'clock', label: 'Waiting' },
-  scoring: { icon: 'pencil', label: 'Scoring' },
-  sent: { icon: 'check', label: 'Sent' },
-  offline: { icon: 'wifi-off', label: 'Offline' },
+const JS: Record<JudgeState, { icon: IconName; key: string; label: string }> = {
+  waiting: { icon: 'clock', key: 'j_WAITING', label: 'Waiting' },
+  scoring: { icon: 'pencil', key: 'j_SCORING', label: 'Scoring…' },
+  sent: { icon: 'check', key: 'j_SENT', label: 'Sent' },
+  offline: { icon: 'wifi-off', key: 'hb_offline', label: 'Offline' },
 };
+const stateLabel = (s: JudgeState) => texts.t(JS[s].key, JS[s].label);
 export function JudgeStatusGrid({ judges, chipWidth = 76, onPress }: { judges: { no: number; state: JudgeState; detail?: string; label?: string }[]; chipWidth?: number; onPress?: (judgeNo: number) => void }) {
   const { c } = useTheme();
+  useTexts(); // draw again when the language changes
   return (
-    <View style={styles.judges} accessibilityLabel="Judge submissions">
+    <View style={styles.judges} accessibilityLabel={texts.t('judges', 'Judges')}>
       {judges.map((j) => {
         const t = {
           waiting: { bg: c.surfaceRaised, border: c.hairline, fg: c.inkMuted },
@@ -23,12 +26,12 @@ export function JudgeStatusGrid({ judges, chipWidth = 76, onPress }: { judges: {
         }[j.state];
         return (
           <Pressable key={j.no} disabled={!onPress} onPress={() => onPress?.(j.no)} accessibilityRole={onPress ? 'button' : undefined}
-            accessibilityLabel={`Judge ${j.no}, ${j.label ?? JS[j.state].label}${onPress ? '. Tap for options' : ''}`}
+            accessibilityLabel={`${texts.t('wl_judge_n', 'Judge {n}', { n: j.no })}, ${j.label ?? stateLabel(j.state)}`}
             style={({ pressed }) => [styles.judge, { width: chipWidth, backgroundColor: t.bg, borderColor: t.border, opacity: pressed ? 0.7 : 1 }, j.detail || j.label ? { height: undefined, minHeight: 76, paddingVertical: 6 } : null]}>
             <Txt v="scoreMd">J{j.no}</Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
               <Icon name={JS[j.state].icon} size={12} color={t.fg} />
-              <Txt v="caption" color={t.fg} style={{ fontSize: 11, flexShrink: 1, textAlign: 'center' }}>{j.label ?? JS[j.state].label}</Txt>
+              <Txt v="caption" color={t.fg} style={{ fontSize: 11, flexShrink: 1, textAlign: 'center' }}>{j.label ?? stateLabel(j.state)}</Txt>
             </View>
             {j.detail ? <Txt v="caption" color={t.fg} style={{ fontSize: 11 }}>{j.detail}</Txt> : null}
           </Pressable>
@@ -86,7 +89,7 @@ export function ScoreboardRow({ side, judgeNo, accuracy, presentation, excluded,
   );
   const tag = (
     <View style={styles.sbTag}>
-      <Txt v="overline" color={excluded ? 'inkMuted' : 'okText'} style={{ fontSize: 10, textAlign: 'center' }}>{excluded ? `${excluded} · excluded` : 'Counted'}</Txt>
+      <Txt v="overline" color={excluded ? 'inkMuted' : 'okText'} style={{ fontSize: 10, textAlign: 'center' }}>{excluded ? (excluded === 'high' ? texts.t('HIGH_EXCLUDED', 'HIGH · EXCLUDED') : texts.t('LOW_EXCLUDED', 'LOW · EXCLUDED')) : texts.t('counted', 'COUNTED')}</Txt>
     </View>
   );
   return (
@@ -102,7 +105,7 @@ export function StepTrack({ steps, showLabels = true }: { steps: { label: string
   const allDone = steps.every((s) => s.state === 'done');
   return (
     <View style={{ gap: 6 }}>
-    <View style={styles.steps} accessibilityLabel="Performance progress">
+    <View style={styles.steps} accessibilityLabel={texts.t('steps', 'Progress')}>
       {steps.map((s, i) => (
         <View key={s.label} style={[styles.step, i === steps.length - 1 && { flex: 0 }]}>
           <View style={[styles.stepDot, s.state === 'done' ? { backgroundColor: c.ok, borderColor: c.ok } : s.state === 'current' ? { backgroundColor: c.goldSoft, borderColor: c.gold } : { borderColor: c.controlBorder }]}>
@@ -115,7 +118,7 @@ export function StepTrack({ steps, showLabels = true }: { steps: { label: string
     </View>
     {!showLabels ? (
       <Txt v="caption" color="inkMuted">
-        {allDone ? `Step ${steps.length} of ${steps.length} · ${steps[steps.length - 1].label}` : curIdx >= 0 ? `Step ${curIdx + 1} of ${steps.length} · ${steps[curIdx].label}` : 'Nothing on the mat'}
+        {allDone ? `Step ${steps.length} of ${steps.length} · ${steps[steps.length - 1].label}` : curIdx >= 0 ? `Step ${curIdx + 1} of ${steps.length} · ${steps[curIdx].label}` : texts.t('wl_no_game_mat', 'No game on the mat')}
       </Txt>
     ) : null}
     </View>

@@ -2,7 +2,7 @@
 // Same rules as the web app (live.php allRingsHtml, historyHtml, resultsHtml). Pure, tested without React.
 import type { AuditItem, GameOutcome, HistoryAthlete, HistoryGame, RingsOverview, Role, RoundResults, RoundsList } from '../api/types';
 import { catOf, kindName } from './queueView';
-import { fill, type TextFn } from './textFn';
+import { cornerName, fill, type TextFn } from './textFn';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle';
 export interface Tag { label: string; tone: Tone }
@@ -69,12 +69,12 @@ export const outcomeTag = (o: GameOutcome, t: TextFn = fill): Tag => {
   return x ? { label: t(`stage_${o}`, x.label), tone: x.tone } : { label: o, tone: 'idle' };
 };
 
-export function winnerName(g: HistoryGame): string | null {
+export function winnerName(g: HistoryGame, t: TextFn = fill): string | null {
   if (!g.winner) return null;
   // The server has sent both athletes of a feeder game in one corner (UAT 28 Nov); the one ranked 1 won.
   const inCorner = (g.athletes ?? []).filter((a) => a.corner === g.winner);
   const won = inCorner.find((a) => a.result?.rank === 1) ?? inCorner[0];
-  return won?.name ?? (g.winner === 'BLUE' ? 'Blue' : g.winner === 'RED' ? 'Red' : g.winner);
+  return won?.name ?? cornerName(t, g.winner);
 }
 
 export interface HistoryRow { gameId: string; ring?: string; no: string; title: string; sub: string; winner: string | null; tag: Tag; color: string | null; reason: string | null }
@@ -107,7 +107,7 @@ export function historyRow(g: HistoryGame, t: TextFn = fill): HistoryRow {
     no: String(g.gameNo),
     title: g.label,
     sub: join([cat?.text, kind(g.kind, t), g.roundName, g.stopped ? stoppedWord(g, t) : null]),
-    winner: winnerName(g),
+    winner: winnerName(g, t),
     tag: gameTag(g, t),
     color: cat?.color ?? null,
     reason: g.reason ? t('wl_hist_reason', 'Reason: {r}', { r: g.reason }) : null,
@@ -140,7 +140,8 @@ const ROUND_STATE: Record<RoundState, Tag> = {
 };
 const roundTag = (st: RoundState, t: TextFn): Tag => ({ label: t(`wl_res_st_${st}`, ROUND_STATE[st].label), tone: ROUND_STATE[st].tone });
 const ORDER: RoundState[] = ['AWAITING', 'ONGOING', 'UPCOMING', 'COMPLETED'];
-const medalName = (m: string) => ({ Gold: 'Gold', Silver: 'Silver', Bronze: 'Bronze' } as Record<string, string>)[m] ?? m;
+const SECTION: Record<RoundState, string> = { AWAITING: 'Waiting for the RIC to confirm', ONGOING: 'Ongoing', UPCOMING: 'Upcoming', COMPLETED: 'Completed' };
+export const medalName = (m: string, t: TextFn = fill) => (['Gold', 'Silver', 'Bronze'].includes(m) ? t(`wl_medal_${m}`, m) : m);
 
 export function roundsView(d: RoundsList, t: TextFn = fill): RoundsView {
   const pk = (d.pk ?? []).map((c) => ({
@@ -158,24 +159,28 @@ export function roundsView(d: RoundsList, t: TextFn = fill): RoundsView {
     roundId: r.roundId,
     state,
     stateTag: roundTag(state, t),
-    medals: r.medals?.length ? r.medals.map((m) => `${medalName(m.medal)}: ${m.name}`).join('  ·  ') : null,
-    title: `${r.category} · Round ${r.code}`,
+    medals: r.medals?.length ? r.medals.map((m) => `${medalName(m.medal, t)}: ${m.name}`).join('  ·  ') : null,
+    title: `${r.category} · ${t('wl_res_round', '{code}', { code: r.code })}`,
     sub: join([r.eventType, r.ageGroup, r.gender, t('wl_res_scored', '{s}/{a} scored', { s: r.scored, a: r.athletes }), r.qualifyCount ? (r.byFlight ? t('wl_res_cut_flight', '{n} qualify: the best of each flight', { n: r.qualifyCount }) : t('wl_res_cut', 'Top {n} qualify (cut line)', { n: r.qualifyCount })) : null]),
     pct: r.athletes ? Math.round((100 * r.scored) / r.athletes) : 0,
     decided: r.decided,
     };
   });
-  const groups = ORDER.map((st) => ({ state: st, title: roundTag(st, t).label, rounds: rounds.filter((r) => r.state === st) })).filter((g) => g.rounds.length);
+  const groups = ORDER.map((st) => ({ state: st, title: t(`wl_res_sec_${st}`, SECTION[st]), rounds: rounds.filter((r) => r.state === st) })).filter((g) => g.rounds.length);
   return { pk, rounds, groups, empty: !pk.length && !rounds.length };
 }
 
-const ROW_STATUS: Record<string, string> = { DISQUALIFIED: 'DQ', WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show', STOPPED: 'Stopped (not finished)' };
+const ROW_STATUS: Record<string, string> = { DISQUALIFIED: 'Disqualified', WITHDRAWN: 'Withdrawn', NO_SHOW: 'No-show', STOPPED: 'Stopped (not finished)' };
 export interface ResultLine { entryId: number; rank: string; name: string; team: string; total: string; part: string; presentation: string; tie: boolean; bold: boolean; tag: Tag | null; rematch: string | null; canSettle: boolean }
 export interface ResultsView {
   title: string;
   sub: string;
   cut: string;
-  partLabel: 'Acc' | 'Tech';
+  partLabel: string;
+  presLabel: string;
+  rankLabel: string;
+  athleteLabel: string;
+  totalLabel: string;
   rows: ResultLine[];
   showConfirm: boolean;
   canConfirm: boolean;
@@ -186,33 +191,37 @@ export interface ResultsView {
 
 const dash = (s: string | null | undefined) => (s == null ? '—' : s);
 
-export function resultsView(rr: RoundResults, role: Role): ResultsView {
+export function resultsView(rr: RoundResults, role: Role, t: TextFn = fill): ResultsView {
   const rows = rr.rows.map((r): ResultLine => {
-    const tag: Tag | null = r.status !== 'OK' ? { label: ROW_STATUS[r.status] ?? r.status, tone: r.status === 'STOPPED' ? 'warn' : 'bad' }
-      : r.medal ? { label: medalName(r.medal), tone: 'ok' }
-      : r.qualified === true ? { label: 'Qualified', tone: 'ok' }
-        : r.qualified === false ? { label: 'Out', tone: 'idle' }
-          : r.scored && r.rank != null ? { label: 'Scored', tone: 'ok' }
-            : !r.scored ? { label: 'Not scored', tone: 'warn' } : null;
+    const tag: Tag | null = r.status !== 'OK' ? { label: t(`stage_${r.status}`, ROW_STATUS[r.status] ?? r.status), tone: r.status === 'STOPPED' ? 'warn' : 'bad' }
+      : r.medal ? { label: medalName(r.medal, t), tone: 'ok' }
+      : r.qualified === true ? { label: t('wl_res_qualified', 'Qualified'), tone: 'ok' }
+        : r.qualified === false ? { label: t('wl_res_out', 'Not qualified'), tone: 'idle' }
+          : r.scored && r.rank != null ? { label: t('wl_res_done_tag', 'Scored'), tone: 'ok' }
+            : !r.scored ? { label: t('wl_res_unscored', 'Not scored yet'), tone: 'warn' } : null;
     const rm = r.rematch;
     const rematch = !rm || (!rm.pending && rm.total == null) ? null
-      : rm.pending ? 'Rematch not finished' : `Rematch ${rm.total} · all judges ${dash(rm.allJudgeTotal)}`;
+      : rm.pending ? t('wl_res_rm_wait', 'Rematch not finished') : `${t('wl_res_rm', 'Rematch {n}', { n: rm.total ?? '' })} · ${t('wl_res_rm_all', 'all judges {n}', { n: dash(rm.allJudgeTotal) })}`;
     return {
       entryId: r.entryId, rank: r.rank == null ? '—' : String(r.rank),
-      name: rr.byFlight && r.flightNo != null ? `${r.name} · Flight ${r.flightNo}` : r.name, team: r.team ?? '',
+      name: rr.byFlight && r.flightNo != null ? `${r.name} · ${t('wl_res_flight', 'Flight {n}', { n: r.flightNo })}` : r.name, team: r.team ?? '',
       total: dash(r.total), part: dash(r.accuracy), presentation: dash(r.presentation), tie: r.tie, bold: r.inCut, tag,
       rematch, canSettle: role === 'CHIEF' && r.tie && !rm?.pending,
     };
   });
-  const footer: ResultsView['footer'] = rr.confirmed ? { tone: 'ok', text: 'Qualifiers confirmed. Generate the next round list in TMS.' }
+  const footer: ResultsView['footer'] = rr.confirmed ? { tone: 'ok', text: t('wl_res_confirmed', "Qualifiers confirmed. Generate the next round's list in TMS (Generate List).") }
     : !rr.qualifyCount ? null
-      : rr.tieAtCut ? { tone: 'bad', text: 'A tie straddles the cut line. Resolve it before confirming.' }
-        : !rr.complete ? { tone: 'idle', text: 'Not every athlete is scored yet.' } : null;
+      : rr.tieAtCut ? { tone: 'bad', text: t('wl_res_tie_cut', 'A tie at the cut line must be settled first. The RIC taps Settle tie on a tied athlete.') }
+        : !rr.complete ? { tone: 'idle', text: t('wl_res_incomplete', 'Some athletes have not been scored yet.') } : null;
   return {
-    title: `${rr.category ?? 'Round'} · Round ${rr.code}`,
+    title: `${rr.category ?? t('round', 'Round')} · ${t('wl_res_round', '{code}', { code: rr.code })}`,
     sub: join([rr.eventType, rr.ageGroup, rr.gender]),
-    cut: rr.qualifyCount ? (rr.byFlight ? `${rr.qualifyCount} qualify: the best of each flight` : `Top ${rr.qualifyCount} qualify (cut line)`) : rr.isLast ? '' : 'No cut line (final)',
-    partLabel: rr.free ? 'Tech' : 'Acc',
+    cut: rr.qualifyCount ? (rr.byFlight ? t('wl_res_cut_flight', '{n} qualify: the best of each flight', { n: rr.qualifyCount }) : t('wl_res_cut', 'Top {n} qualify (cut line)', { n: rr.qualifyCount })) : rr.isLast ? '' : t('wl_res_no_cut', 'This round has no qualify count. Set it in Rounds and Format.'),
+    partLabel: rr.free ? t('wl_tech_short', 'TECH') : t('wl_acc_short', 'ACC'),
+    presLabel: t('wl_res_pres', 'Pres.'),
+    rankLabel: t('res_rank', 'Rank'),
+    athleteLabel: t('athlete', 'Athlete'),
+    totalLabel: t('wl_res_total', 'Total'),
     rows,
     showConfirm: role === 'CHIEF' && !rr.confirmed && !!rr.qualifyCount,
     canConfirm: rr.canConfirm,

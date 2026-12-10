@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { texts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { Icon, Txt, type IconName } from './primitives';
@@ -64,11 +65,11 @@ export function PickerSheet<T>({ visible, title, items, onPick, onClose, render,
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityLabel={texts.t('wl_close', 'Close')} />
       <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space[3] }]}>
         <View style={styles.sheetHead}>
           <Txt v="heading">{title}</Txt>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={22} color={c.inkMuted} /></Pressable>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={texts.t('wl_close', 'Close')} hitSlop={10}><Icon name="close" size={22} color={c.inkMuted} /></Pressable>
         </View>
         <ScrollView style={{ maxHeight: 420 }}>
           {items.map((it) => {

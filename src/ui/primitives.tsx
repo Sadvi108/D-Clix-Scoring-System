@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { texts, useTexts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { fonts, radius, space, type, type Palette } from '@/theme/tokens';
 
@@ -103,20 +104,22 @@ export function Button({ label, icon, variant = 'primary', size = 'md', disabled
 
 // ---------- StatusPill ----------
 export type PillStatus = 'ready' | 'waiting' | 'sending' | 'sent' | 'failed' | 'online' | 'wifi' | 'wired' | 'offline' | 'locked';
-const PILL: Record<PillStatus, { icon: IconName; label: string; tone: 'neutral' | 'ok' | 'warn' | 'alert' }> = {
-  ready: { icon: 'pencil', label: 'Ready', tone: 'neutral' },
-  waiting: { icon: 'clock', label: 'Waiting', tone: 'neutral' },
-  sending: { icon: 'refresh', label: 'Sending…', tone: 'warn' },
-  sent: { icon: 'check', label: 'Sent', tone: 'ok' },
-  failed: { icon: 'alert', label: 'Not sent', tone: 'alert' },
-  online: { icon: 'wifi', label: 'Connected', tone: 'ok' },
+// `key`: the server text (none for Wi-Fi, Wired and Locked).
+const PILL: Record<PillStatus, { icon: IconName; key?: string; label: string; tone: 'neutral' | 'ok' | 'warn' | 'alert' }> = {
+  ready: { icon: 'pencil', key: 'j_READY', label: 'Ready', tone: 'neutral' },
+  waiting: { icon: 'clock', key: 'j_WAITING', label: 'Waiting', tone: 'neutral' },
+  sending: { icon: 'refresh', key: 'wl_submitting', label: 'Submitting…', tone: 'warn' },
+  sent: { icon: 'check', key: 'j_SENT', label: 'Sent', tone: 'ok' },
+  failed: { icon: 'alert', key: 'j_NOT_SENT', label: 'Not sent yet', tone: 'alert' },
+  online: { icon: 'wifi', key: 'connected', label: 'Connected', tone: 'ok' },
   wifi: { icon: 'wifi', label: 'Wi-Fi', tone: 'ok' },
   wired: { icon: 'cable', label: 'Wired', tone: 'ok' },
-  offline: { icon: 'wifi-off', label: 'Offline', tone: 'alert' },
+  offline: { icon: 'wifi-off', key: 'hb_offline', label: 'Offline', tone: 'alert' },
   locked: { icon: 'lock', label: 'Locked', tone: 'neutral' },
 };
 export function StatusPill({ status, label, detail, compact }: { status: PillStatus; label?: string; detail?: string; compact?: boolean }) {
   const { c } = useTheme();
+  useTexts(); // draw again when the language changes
   const p = PILL[status];
   const tone = {
     neutral: { bg: c.surfaceRaised, fg: c.inkMuted, border: c.hairline },
@@ -128,7 +131,7 @@ export function StatusPill({ status, label, detail, compact }: { status: PillSta
     <View accessibilityRole="text" accessibilityLiveRegion="polite" style={[styles.pill, { height: compact ? 28 : 32, backgroundColor: tone.bg, borderColor: tone.border }]}>
       {status === 'sending' ? <ActivityIndicator size="small" color={tone.fg} /> : <Icon name={p.icon} size={15} color={tone.fg} />}
       <Text style={[type.caption, { color: tone.fg, fontFamily: fonts.sansSemi }]} numberOfLines={1}>
-        {label ?? p.label}{detail ? ` · ${detail}` : ''}
+        {label ?? (p.key ? texts.t(p.key, p.label) : p.label)}{detail ? ` · ${detail}` : ''}
       </Text>
     </View>
   );
