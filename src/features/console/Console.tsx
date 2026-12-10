@@ -99,6 +99,9 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
   const t = texts.t;
   // Second button or closing the sheet: the question's own No when it has one, else just close.
   const closeAsk = (reason: string) => { const a = asking; setAsking(null); a?.keep?.(reason); a?.no?.(); };
+  // The close button of a time warning only closes it: it stays pending and opens again from
+  // "Time warning: answer" (as No it went to the reason, whose close went back to the question).
+  const dismissAsk = (reason: string) => { const a = asking; if (a?.kind !== 'timewarn') { closeAsk(reason); return; } setAsking(null); a.keep?.(reason); };
   const sheetCtx = { v, run, ask, onClose: () => setSheet(null) };
   const seatTile = seatNo != null ? v.seats.find((s) => s.seat === seatNo) ?? null : null;
   const gameId = v.gameId;
@@ -106,7 +109,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
 
   // Stop only stops the timer and the server checks the time (portal Dec 2026): within the time is a
   // notice; over / under time asks whether to apply the penalty, and No asks why (Back asks again).
-  // Closing the question counts as No. Nothing opens for a game that is no longer on screen.
+  // Closing it leaves it pending (reopened from the clock button). Nothing opens for a game that is no longer on screen.
   // `fresh`: tc comes straight from the Stop answer, newer than the ring state on screen.
   const timeWarning = (id: string, tc: TimeCheck, fresh = false) => {
     const cur = fresh ? tc : tcRef.current ?? tc;
@@ -399,7 +402,7 @@ export function ConsoleBody({ v, run, busy, error, notice }: ConsoleBodyProps) {
           danger={asking.danger}
           busy={busy}
           onNo={asking.no ? closeAsk : undefined}
-          onClose={closeAsk}
+          onClose={dismissAsk}
           onConfirm={(reason) => { const a = asking; setAsking(null); a.go(reason); }}
         />
       ) : null}
