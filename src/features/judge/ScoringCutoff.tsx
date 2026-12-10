@@ -128,7 +128,7 @@ export function ScoringCutoff({ j }: { j: JudgeModel }) {
           {sendState === 'sent' ? (
             <SendButton state="sent" compact detail={receiptTime(v.receiptAt)} style={wide ? { minWidth: 360 } : null} t={t} />
           ) : (
-            <SendButton compact state={sendState} label={sendState === 'ready' ? t('wl_send_form', 'Submit Form {n}', { n: v.formNo }) : undefined} detail={total != null ? f1(total) : null} onPress={send} style={wide ? { minWidth: 360 } : null} t={t} />
+            <SendButton compact state={sendState} label={sendState === 'ready' ? t('wl_send_form', 'Send form {n}', { n: v.formNo }) : undefined} detail={total != null ? f1(total) : null} onPress={send} style={wide ? { minWidth: 360 } : null} t={t} />
           )}
           {/* A phone in landscape has no height to spare: there the banner already says Submit waits for Stop. */}
           {short && sendState === 'afterStop' ? null : <SendNote state={sendState} error={v.sendError} t={t} style={styles.note} />}

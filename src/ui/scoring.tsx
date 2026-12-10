@@ -30,10 +30,11 @@ export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, o
   // keep its corner free and fit the value in the space below it.
   const [w, setW] = useState(0);
   const small = height < 120;
-  const ring = onUndo ? (small ? 40 : 50) : small ? 24 : 32;
   const narrow = w > 0 && w < 300;
   // A low narrow key (small phone in landscape): no room under the counter, so the value sits beside it.
   const tight = narrow && height < 96;
+  // When tight the counter shrinks so it stays inside the key.
+  const ring = onUndo ? (tight ? Math.min(40, height - 8) : small ? 40 : 50) : small ? 24 : 32;
   const padTop = narrow && !tight ? (small ? 6 : 10) + ring : 0;
   const ringLeft = countLeft ?? side === 'hong';
   // Too little room under the counter: drop the word (the value says it) and let the value use the space.
@@ -76,6 +77,7 @@ export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, o
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${t('undo', 'Undo')} ${word} −${value.toFixed(1)}, ${count}`}
+            accessibilityHint={dim || undefined}
             disabled={off}
             hitSlop={6}
             onPress={() => { Haptics.selectionAsync(); onUndo(); }}
@@ -169,15 +171,15 @@ export function ScoreSummary({ accuracy, presentation, deduction, compact, align
 export type SendState = 'incomplete' | 'ready' | 'confirm' | 'sending' | 'sent' | 'failed' | 'paused' | 'waiting' | 'afterStop';
 /** Server text key and English fallback of each button state (portal screens/judge.js `buildSend`). */
 const SEND: Record<SendState, { key: string; en: string; icon: IconName; off?: boolean }> = {
-  incomplete: { key: 'set_all', en: 'Score every item to submit', icon: 'pencil', off: true },
+  incomplete: { key: 'set_all', en: 'Set every criterion to send', icon: 'pencil', off: true },
   ready: { key: 'wl_submit', en: 'Submit', icon: 'send' },
-  confirm: { key: 'confirm', en: 'Tap again to confirm', icon: 'check' },
+  confirm: { key: 'confirm', en: 'Confirm', icon: 'check' },
   sending: { key: 'wl_submitting', en: 'Submitting…', icon: 'refresh', off: true },
-  sent: { key: 'wl_sent_btn', en: 'Submitted · locked', icon: 'lock', off: true },
+  sent: { key: 'wl_sent_btn', en: 'Submitted', icon: 'lock', off: true },
   // As the portal: the button stays Submit (to retry); SendNote says it failed and why.
   failed: { key: 'wl_submit', en: 'Submit', icon: 'alert' },
-  paused: { key: 'wl_clk_PAUSED', en: 'Paused · scoring locked', icon: 'pause', off: true },
-  waiting: { key: 'wl_waiting_start', en: 'Waiting for the operator', icon: 'clock', off: true },
+  paused: { key: 'wl_clk_PAUSED', en: 'Paused', icon: 'pause', off: true },
+  waiting: { key: 'wl_wait_start', en: 'Waiting for the operator to start…', icon: 'clock', off: true },
   // Short on purpose (a landscape phone cuts long labels): the reason shows under it in SendNote.
   afterStop: { key: 'wl_submit', en: 'Submit', icon: 'clock', off: true },
 };
@@ -236,10 +238,10 @@ export function SendNote({ state, error, receipt, showSent, t = english, style }
   let color: 'inkMuted' | 'alertText' | 'okText' = 'inkMuted';
   if (state === 'afterStop') text = t('wl_submit_after_stop', 'You can submit after the operator stops the timer.');
   else if (state === 'failed') {
-    text = `${t('wl_sub_fail', 'Not submitted')}${error ? `: ${error}` : ''} · ${t('wl_sub_retry', 'Nothing was lost. Check the connection and press Submit again.')}`;
+    text = `${t('wl_sub_fail', 'Scores NOT submitted')}${error ? `: ${error}` : ''} · ${t('wl_sub_retry', 'Nothing was lost. Check the connection and press Submit again.')}`;
     color = 'alertText';
   } else if (state === 'sent' && showSent) {
-    text = `${t('wl_sub_done', 'Received by the server')}${receipt ? ` · ${receipt}` : ''}. ${t('lock_notice', LOCK_NOTICE)}`;
+    text = `${t('wl_sub_done', 'Scores submitted')}${receipt ? ` · ${receipt}` : ''}. ${t('lock_notice', LOCK_NOTICE)}`;
     color = 'okText';
   }
   if (!text) return null;
@@ -251,7 +253,7 @@ export function SendNote({ state, error, receipt, showSent, t = english, style }
 }
 
 /** English fallback of `lock_notice`, shared with the confirm sheet so the key has one English text. */
-export const LOCK_NOTICE = 'You cannot change the score after sending. Only the chief referee can reopen it.';
+export const LOCK_NOTICE = 'After sending, this tablet locks. Changes need the RIC and a written reason.';
 
 /** Opacity of a part the scoring phase shuts (portal judge.css `.lock-acc` / `.lock-pres`: .3). */
 export const DIM = 0.35;

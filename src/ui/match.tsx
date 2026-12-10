@@ -101,7 +101,7 @@ export function AthletePlate({ side, athlete, tag, accuracy, presentation, compa
       <View style={[{ minWidth: 0, alignItems: mirror ? 'flex-end' : 'flex-start', gap: 2 }, stack ? { alignSelf: 'stretch' } : { flex: 1 }]}>
         <View style={{ flexDirection: mirror ? 'row-reverse' : 'row', alignItems: 'center', gap: space[2], maxWidth: '100%' }}>
           <View style={[styles.tag, { backgroundColor: tagBg }]}>
-            <Txt v="overline" color={tagFg} style={{ fontSize: 10 }}>{(tag ?? (side === 'solo' ? t('corner_SOLO', 'Entry') : side === 'chung' ? t('corner_BLUE', 'Chung') : t('corner_RED', 'Hong'))).toUpperCase()}</Txt>
+            <Txt v="overline" color={tagFg} style={{ fontSize: 10 }}>{(tag ?? (side === 'solo' ? t('corner_SOLO', 'Athlete') : side === 'chung' ? t('corner_BLUE', 'Chung') : t('corner_RED', 'Hong'))).toUpperCase()}</Txt>
           </View>
           {flag(athlete.nat) ? <Txt style={{ fontSize: compact ? 16 : 22, lineHeight: compact ? 20 : 26 }}>{flag(athlete.nat)}</Txt> : null}
           <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ fontSize: 12, flexShrink: 1 }}>{athlete.nat}</Txt>

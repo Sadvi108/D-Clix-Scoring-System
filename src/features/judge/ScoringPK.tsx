@@ -47,7 +47,7 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
   const by = (sd: Side) => v[sd]!;
   const athlete = (sd: Side) => by(sd).athlete;
   // Nothing to score for this athlete: already sent by this judge, or out of the form.
-  const closedNote = (sd: Side) => (by(sd).closed === 'SENT' ? t('wl_sent_this', 'Your score for this athlete is submitted.') : by(sd).closed === 'OUT' ? t('wl_out_form', 'This athlete is not performing this form.') : undefined);
+  const closedNote = (sd: Side) => (by(sd).closed === 'SENT' ? t('wl_sent_this', 'Your score for this athlete is sent.') : by(sd).closed === 'OUT' ? t('wl_out_form', 'This athlete is not performing this form.') : undefined);
   const accSec = j.sheet.sections[0];
   const items = j.sheet.sections[1].items;
   const { major, minor } = v.keys;
@@ -93,7 +93,7 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
   };
 
   const detail = sendState === 'sent' ? receiptTime(v.receiptAt) : totOf('chung') != null && totOf('hong') != null ? `${f1(totOf(L))} · ${f1(totOf(R))}` : null;
-  const label = sendState === 'ready' ? t('wl_send_both', 'Submit both scores') : undefined;
+  const label = sendState === 'ready' ? t('wl_send_both', 'Send both scores') : undefined;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right', 'bottom']}>
@@ -138,7 +138,7 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
       </View>
 
       <View style={[styles.foot, { paddingHorizontal: space[4], paddingVertical: compact ? 8 : 14, gap }]}>
-        <Button icon="swap" variant="secondary" label={compact ? undefined : t('swap_short', 'Switch colours')} accessibilityLabel={swapped ? 'Switch colours: put blue on the left' : 'Switch colours: put red on the left'}
+        <Button icon="swap" variant="secondary" label={compact ? undefined : t('swap_short', 'Swap sides')} accessibilityLabel={swapped ? 'Switch colours: put blue on the left' : 'Switch colours: put red on the left'}
           onPress={toggleSides} style={{ paddingHorizontal: 12, minHeight: compact ? 56 : 64 }} />
         <SendButton state={sendState} label={label} detail={detail} compact={compact} onPress={j.pressSend} style={{ flex: 1 }} t={t} />
       </View>
