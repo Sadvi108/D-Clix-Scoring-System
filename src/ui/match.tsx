@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useLinkPill } from '@/device/network';
 import type { Athlete, Side } from '@/core/types';
+import { fill as english, type TextFn } from '@/live/textFn';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { flag } from './flag';
 import { Icon, StatusPill, Txt, f1, type PillStatus } from './primitives';
 
-export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, connection, compact, onHome }: {
+export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, connection, compact, onHome, t = english }: {
   onHome?: () => void; matchNo?: string; ring?: string; category: string; round?: string; judgeNo?: number; roleLabel?: string; connection?: PillStatus; compact?: boolean;
+  /** Server texts; screens without them keep the English. */
+  t?: TextFn;
 }) {
   const { c } = useTheme();
   // 'online' / 'sending' from a screen means "show this device's real link": Wired, Wi-Fi or Offline.
@@ -34,7 +37,7 @@ export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, c
         {round && !compact ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{round}</Txt> : null}
         {judgeNo != null ? (
           <View style={styles.judge}>
-            <Txt v="overline" color="inkMuted">{roleLabel ?? 'Judge'}</Txt>
+            <Txt v="overline" color="inkMuted">{roleLabel ?? t('role_JUDGE', 'Judge')}</Txt>
             <Txt v="scoreMd" color="goldText" style={{ fontSize: compact ? 22 : 26 }}>{judgeNo}</Txt>
           </View>
         ) : roleLabel && !compact ? <Txt v="overline" color="inkMuted">{roleLabel}</Txt> : null}
@@ -48,16 +51,14 @@ export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, c
  * The judge's form clock. `over`: past form time + allowance, drawn red. `limit` ("Form time 1:30 ·
  * +10 s allowance") is a small line under it, left out on a compact (phone) layout where it would not fit.
  */
-export function FormClock({ time, form, formNo = 1, formCount = 1, compact, running, over, limit, formOf }: {
-  time: string; form: string; formNo?: number; formCount?: number; compact?: boolean; running?: boolean; over?: boolean; limit?: string;
-  /** "Form n of m" / "Form n" in the screen's language. */
-  formOf?: string;
+export function FormClock({ time, form, formNo = 1, formCount = 1, compact, running, over, limit, t = english }: {
+  time: string; form: string; formNo?: number; formCount?: number; compact?: boolean; running?: boolean; over?: boolean; limit?: string; t?: TextFn;
 }) {
   return (
     <View style={{ alignItems: 'center', minWidth: compact ? 100 : 150 }}>
       <Txt v="scoreHero" color={over ? 'alertText' : running ? 'goldText' : 'ink'} style={compact ? { fontSize: 34, lineHeight: 34 } : null} accessibilityRole="timer">{time}</Txt>
       <Txt v="overline" style={{ fontSize: compact ? 10 : 13, letterSpacing: 2 }}>{form}</Txt>
-      {!compact ? <Txt v="overline" color="inkMuted">{formOf ?? (formCount > 1 ? `Form ${formNo} of ${formCount}` : `Form ${formNo}`)}</Txt> : null}
+      {!compact ? <Txt v="overline" color="inkMuted">{formCount > 1 ? t('form_of', 'Form {n} of {m}', { n: formNo, m: formCount }) : t('wl_form_n', 'Form {n}', { n: formNo })}</Txt> : null}
       {!compact && limit ? <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>{limit}</Txt> : null}
     </View>
   );
@@ -68,8 +69,8 @@ export function mmss(sec: number) {
 }
 
 /** Athlete identity with the judge's own running Accuracy / Presentation / Total. Hong mirrors Chung. */
-export function AthletePlate({ side, athlete, tag, accuracy, presentation, compact, showScores = true, mirror: mirrorProp, note }: {
-  side: Side | 'solo'; athlete: Athlete; tag?: string; accuracy?: number | null; presentation?: number | null; compact?: boolean; showScores?: boolean;
+export function AthletePlate({ side, athlete, tag, accuracy, presentation, compact, showScores = true, mirror: mirrorProp, note, t = english }: {
+  side: Side | 'solo'; athlete: Athlete; tag?: string; accuracy?: number | null; presentation?: number | null; compact?: boolean; showScores?: boolean; t?: TextFn;
   /** Shown instead of the scores (e.g. 'Out of this form'). */
   note?: string;
   /** Lay out right-to-left (the plate sits on the right of the screen). Defaults to Hong. */
@@ -88,9 +89,9 @@ export function AthletePlate({ side, athlete, tag, accuracy, presentation, compa
   const stack = showScores && !note && !compact && width > 0 && width < 380;
   const scores = note ? <Txt v="label" color="inkMuted">{note}</Txt> : showScores ? (
     <View style={[styles.scores, mirror && { flexDirection: 'row-reverse' }]}>
-      <Cell k="Acc" v={f1(accuracy)} compact={compact} />
-      <Cell k="Pres" v={f1(presentation)} compact={compact} />
-      <Cell k="Total" v={f1(total)} total compact={compact} />
+      <Cell k={t('wl_acc_short', 'ACC')} v={f1(accuracy)} compact={compact} />
+      <Cell k={t('wl_pres_short', 'PRES')} v={f1(presentation)} compact={compact} />
+      <Cell k={t('wl_total_full', 'Total')} v={f1(total)} total compact={compact} />
     </View>
   ) : null;
   return (
@@ -100,7 +101,7 @@ export function AthletePlate({ side, athlete, tag, accuracy, presentation, compa
       <View style={[{ minWidth: 0, alignItems: mirror ? 'flex-end' : 'flex-start', gap: 2 }, stack ? { alignSelf: 'stretch' } : { flex: 1 }]}>
         <View style={{ flexDirection: mirror ? 'row-reverse' : 'row', alignItems: 'center', gap: space[2], maxWidth: '100%' }}>
           <View style={[styles.tag, { backgroundColor: tagBg }]}>
-            <Txt v="overline" color={tagFg} style={{ fontSize: 10 }}>{(tag ?? (side === 'solo' ? 'Entry' : side)).toUpperCase()}</Txt>
+            <Txt v="overline" color={tagFg} style={{ fontSize: 10 }}>{(tag ?? (side === 'solo' ? t('corner_SOLO', 'Entry') : side === 'chung' ? t('corner_BLUE', 'Chung') : t('corner_RED', 'Hong'))).toUpperCase()}</Txt>
           </View>
           {flag(athlete.nat) ? <Txt style={{ fontSize: compact ? 16 : 22, lineHeight: compact ? 20 : 26 }}>{flag(athlete.nat)}</Txt> : null}
           <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ fontSize: 12, flexShrink: 1 }}>{athlete.nat}</Txt>

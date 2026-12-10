@@ -7,6 +7,7 @@ import { texts, useTexts } from '@/live';
 import type { Side } from '@/live/judgeView';
 import { space } from '@/theme/tokens';
 import { Button, Txt, f1 } from '@/ui/primitives';
+import { LOCK_NOTICE } from '@/ui/scoring';
 import { CenterSheet } from '@/ui/sheet';
 import type { JudgeModel } from './model';
 
@@ -18,7 +19,7 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
   const shut = v.presLocked;
   const { confirming, cancelSend } = j;
   useEffect(() => { if (confirming && shut) cancelSend(); }, [confirming, shut, cancelSend]);
-  if (!j.confirming || !j.sheet) return null;
+  if (!j.confirming || !j.sheet || shut) return null;
   const free = v.mode === 'freestyle';
   // Only the athletes this judge still scores (one may be out of the form or already sent).
   const sides = (['chung', 'hong'] as Side[]).filter((sd) => !!v[sd] && !v[sd]!.closed);
@@ -48,7 +49,7 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
           );
         })}
       </View>
-      <Txt v="caption" color="inkMuted">{t('lock_notice', 'You cannot change the score after sending. Only the chief referee can reopen it.')}</Txt>
+      <Txt v="caption" color="inkMuted">{t('lock_notice', LOCK_NOTICE)}</Txt>
       <View style={{ flexDirection: 'row', gap: space[3], justifyContent: 'flex-end' }}>
         <Button label={t('wl_rev_edit', 'Back')} variant="secondary" onPress={j.cancelSend} />
         <Button label={t('wl_rev_send', 'Submit')} icon="send" onPress={j.confirmSend} style={{ minWidth: 160 }} />

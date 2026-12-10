@@ -21,7 +21,7 @@ export function Standby({ j }: { j: JudgeModel }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'bottom']}>
-      <MatchBar onHome={() => router.push('/ring-status')} matchNo={v.gameNo || undefined} ring={t('wl_tab_ring', 'Ring {ring}', { ring: v.ring })} category={v.category || t('wl_no_game', 'No performance scheduled')} round={v.round || undefined} judgeNo={v.seat ?? undefined} connection={v.conn ? 'online' : 'offline'} compact={!wide} />
+      <MatchBar onHome={() => router.push('/ring-status')} matchNo={v.gameNo || undefined} ring={t('wl_tab_ring', 'Ring {ring}', { ring: v.ring })} category={v.category || t('wl_no_game', 'No performance scheduled')} round={v.round || undefined} judgeNo={v.seat ?? undefined} connection={v.conn ? 'online' : 'offline'} compact={!wide} t={t} />
       <ScrollView contentContainerStyle={[styles.body, { flexDirection: wide ? 'row' : 'column' }]}>
         <View style={[styles.wait, { flex: wide ? 1 : undefined }]}>
           <View style={[styles.ring, { backgroundColor: c.surfaceRaised, borderColor: c.hairline }]}>
@@ -31,12 +31,12 @@ export function Standby({ j }: { j: JudgeModel }) {
             {other && v.notice ? v.notice.text : t('standby_title', 'Waiting for the ring operator')}
           </Txt>
           <Txt v="body" color="inkMuted" style={{ textAlign: wide ? 'left' : 'center' }}>
-            {other ? t('wl_other_sub', 'Scoring opens here the moment the operator starts the performance. Keep the screen on; you do not need to tap anything.')
+            {other ? t('wl_other_sub', 'Manual or PSS scoring. Nothing to do here.')
               : t('standby_sub', 'Scoring opens here the moment the operator starts the performance. Keep the screen on; you do not need to tap anything.')}
           </Txt>
           <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', justifyContent: wide ? 'flex-start' : 'center' }}>
             <StatusPill status={v.conn ? 'online' : 'offline'} detail={v.conn ? 'synced' : undefined} />
-            <StatusPill status="locked" label={t('wl_not_open', 'Scoring closed')} />
+            <StatusPill status="locked" label={t('wl_not_open', 'Scoring is not open')} />
           </View>
         </View>
         {v.next.length ? (

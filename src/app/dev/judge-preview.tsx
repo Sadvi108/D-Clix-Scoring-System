@@ -57,9 +57,12 @@ export default function JudgePreview() {
       : phase === 'sent' ? { my: { sent: true } } : {};
   // Form time 1:30 + 10 s allowance. After Stop (presentation) the clock stands still (here over time, red) and scoring stays open.
   const limits = { plannedSec: 90, allowanceSec: 10, overAfterSec: 100 };
+  // Otherwise the fixture clock (running), paused with the operator, or not started yet.
   const clock = part === 'pres'
     ? { ...base?.clock, state: 'STOPPED', running: false, remainingMs: null, elapsedMs: 104000, ...limits }
-    : { ...base?.clock, state: 'RUNNING', running: true, remainingMs: null, elapsedMs: base?.clock?.elapsedMs ?? 30000, ...limits };
+    : phase === 'paused' ? { ...base?.clock, state: 'PAUSED', running: false, remainingMs: null, elapsedMs: base?.clock?.elapsedMs ?? 30000, ...limits }
+      : phase === 'waiting' ? { ...base?.clock, state: 'READY', running: false, remainingMs: null, elapsedMs: 0, ...limits }
+        : { ...base?.clock, state: base?.clock?.state ?? 'READY', running: !!base?.clock?.running, remainingMs: null, elapsedMs: base?.clock?.elapsedMs ?? 0, ...limits };
   const state = ringState(base, { clock, phase: part === 'acc' ? 'ACCURACY' : part === 'pres' ? 'PRESENTATION' : null, ...patch });
   const sheet = kind === 'freestyle' ? freestyleSheet : recognizedSheet;
   const cur = state.current;

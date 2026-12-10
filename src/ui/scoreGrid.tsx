@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { KeypadCapture } from '@/device/keypad';
+import { fill as english, type TextFn } from '@/live/textFn';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { Button, Icon, Txt } from './primitives';
@@ -28,9 +29,9 @@ function lines(min: number, max: number, step = 1): number[][] {
 }
 
 /** Mount only while open: it starts from the values passed in and gives them back on OK. Close discards. */
-export function ScoreGrid({ title, side = 'chung', pages, startPage = 0, note, onOk, onClose }: {
+export function ScoreGrid({ title, side = 'chung', pages, startPage = 0, note, onOk, onClose, t = english }: {
   title: string; side?: 'chung' | 'hong' | 'solo'; pages: GridPage[]; startPage?: number; note?: string | null;
-  onOk: (values: Record<string, number>) => void; onClose: () => void;
+  onOk: (values: Record<string, number>) => void; onClose: () => void; t?: TextFn;
 }) {
   const { c } = useTheme();
   const { width, height } = useWindowDimensions();
@@ -38,13 +39,15 @@ export function ScoreGrid({ title, side = 'chung', pages, startPage = 0, note, o
   const [page, setPage] = useState(Math.min(startPage, pages.length - 1));
   const [values, setValues] = useState<Record<string, number | null>>(() =>
     Object.fromEntries(pages.flatMap((p) => p.rows.map((r) => [r.key, r.value]))));
-  const cur = pages[page];
+  // The pages may shrink while open (a part locks): never read past the last one.
+  const at = Math.max(0, Math.min(page, pages.length - 1));
+  const cur = pages[at];
   const pageSide = cur.side ?? side;
   const fill = pageSide === 'hong' ? c.hong : c.chung;
-  const last = page === pages.length - 1;
+  const last = at === pages.length - 1;
 
   const ok = () => {
-    if (!last) { setPage(page + 1); return; }
+    if (!last) { setPage(at + 1); return; }
     const out: Record<string, number> = {};
     for (const [k, v] of Object.entries(values)) if (v != null) out[k] = v;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -61,12 +64,12 @@ export function ScoreGrid({ title, side = 'chung', pages, startPage = 0, note, o
       <View style={styles.wrap} pointerEvents="box-none">
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: fill, maxWidth: 1000, maxHeight: height - 24, padding: compact ? space[3] : space[5] }]}>
           <View style={styles.head}>
-            <NavBtn dir="prev" hidden={pages.length < 2} disabled={page === 0} onPress={() => setPage(page - 1)} />
+            <NavBtn dir="prev" label={t('wl_previous', 'Previous')} hidden={pages.length < 2} disabled={at === 0} onPress={() => setPage(at - 1)} />
             <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
               <Txt v="title" numberOfLines={1} style={{ fontSize: compact ? 17 : 22 }}>{title}</Txt>
-              <Txt v="overline" color={pageSide === 'hong' ? 'hongText' : 'chungText'}>{cur.title}{pages.length > 1 ? ` · ${page + 1}/${pages.length}` : ''}</Txt>
+              <Txt v="overline" color={pageSide === 'hong' ? 'hongText' : 'chungText'}>{cur.title}{pages.length > 1 ? ` · ${at + 1}/${pages.length}` : ''}</Txt>
             </View>
-            <NavBtn dir="next" hidden={pages.length < 2} disabled={last} onPress={() => setPage(page + 1)} />
+            <NavBtn dir="next" label={t('wl_next', 'Next')} hidden={pages.length < 2} disabled={last} onPress={() => setPage(at + 1)} />
           </View>
 
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: compact ? 6 : 10 }}>
@@ -103,8 +106,8 @@ export function ScoreGrid({ title, side = 'chung', pages, startPage = 0, note, o
 
           {note ? <Txt v="caption" color="alertText" style={{ textAlign: 'center' }}>{note}</Txt> : null}
           <View style={styles.foot}>
-            <Button label={last ? 'OK' : 'OK · next'} icon="check" onPress={ok} style={{ minWidth: compact ? 130 : 180 }} />
-            <Button label="Close" variant="secondary" onPress={onClose} style={{ minWidth: compact ? 110 : 150 }} />
+            <Button label={last ? t('wl_ok', 'OK') : `${t('wl_ok', 'OK')} · ${t('wl_next', 'Next')}`} icon="check" onPress={ok} style={{ minWidth: compact ? 130 : 180 }} />
+            <Button label={t('wl_close', 'Close')} variant="secondary" onPress={onClose} style={{ minWidth: compact ? 110 : 150 }} />
           </View>
         </View>
       </View>
@@ -112,11 +115,11 @@ export function ScoreGrid({ title, side = 'chung', pages, startPage = 0, note, o
   );
 }
 
-function NavBtn({ dir, hidden, disabled, onPress }: { dir: 'prev' | 'next'; hidden?: boolean; disabled?: boolean; onPress: () => void }) {
+function NavBtn({ dir, label, hidden, disabled, onPress }: { dir: 'prev' | 'next'; label: string; hidden?: boolean; disabled?: boolean; onPress: () => void }) {
   const { c } = useTheme();
   if (hidden) return <View style={{ width: 48 }} />;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={dir === 'prev' ? 'Previous page' : 'Next page'} disabled={disabled} onPress={onPress} hitSlop={8}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={8}
       style={({ pressed }) => [styles.nav, { borderColor: c.controlBorder, opacity: disabled ? 0.3 : pressed ? 0.6 : 1, transform: [{ scaleX: dir === 'prev' ? -1 : 1 }] }]}>
       <Icon name="chevron" size={24} color={c.ink} />
     </Pressable>

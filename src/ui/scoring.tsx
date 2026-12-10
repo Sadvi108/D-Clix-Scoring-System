@@ -12,10 +12,14 @@ type KeySide = 'chung' | 'hong' | 'solo';
  * The big deduction key. Each press is one TAP event; a firm haptic confirms it without looking.
  * The round counter in the corner shows how many of this deduction are recorded; tapping it removes one (per-type undo).
  */
-export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, onUndo, undoDisabled, height, style, countLeft }: {
+export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, onUndo, undoDisabled, height, style, countLeft, t = english }: {
   side: KeySide; kind: 'major' | 'minor'; value: number; count: number; disabled?: boolean; onTap: () => void; onUndo?: () => void; undoDisabled?: boolean; height: number; style?: StyleProp<ViewStyle>; countLeft?: boolean;
-  /** Shut by the scoring phase (portal `.lock-acc`): the whole key, counter included, fades to {@link DIM}. */
-  dim?: boolean;
+  /**
+   * Shut by the scoring phase (portal `.lock-acc`): the reason, read out as the accessibility hint.
+   * The whole key, counter included, then fades to {@link DIM}.
+   */
+  dim?: string | null;
+  t?: TextFn;
 }) {
   const { c } = useTheme();
   // Cut-off ('solo') has one athlete and uses the blue (Chung) colour; red is PK only.
@@ -28,17 +32,23 @@ export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, o
   const small = height < 120;
   const ring = onUndo ? (small ? 40 : 50) : small ? 24 : 32;
   const narrow = w > 0 && w < 300;
-  const padTop = narrow ? (small ? 6 : 10) + ring : 0;
+  // A low narrow key (small phone in landscape): no room under the counter, so the value sits beside it.
+  const tight = narrow && height < 96;
+  const padTop = narrow && !tight ? (small ? 6 : 10) + ring : 0;
+  const ringLeft = countLeft ?? side === 'hong';
   // Too little room under the counter: drop the word (the value says it) and let the value use the space.
-  const noLabel = narrow && height - padTop < 64;
+  const noLabel = tight || (narrow && height - padTop < 64);
   const room = height - padTop - (noLabel ? 10 : 24);
-  const big = Math.max(22, Math.min(64, Math.round(height * (kind === 'major' ? 0.36 : 0.42)), narrow ? Math.round(room * 0.9) : 64));
+  const big = tight ? Math.max(18, Math.min(30, Math.round(height * 0.45)))
+    : Math.max(22, Math.min(64, Math.round(height * (kind === 'major' ? 0.36 : 0.42)), narrow ? Math.round(room * 0.9) : 64));
+  const word = kind === 'major' ? t('major', 'Major') : t('minor', 'Minor');
   return (
-    <View style={[{ height: height + 6 }, style, dim && { opacity: DIM }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+    <View style={[{ height: height + 6 }, style, !!dim && { opacity: DIM }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <View style={[StyleSheet.absoluteFill, { top: 6, borderRadius: radius.lg, backgroundColor: lip }]} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${kind === 'major' ? 'Major' : 'Minor'} deduction minus ${value.toFixed(1)}, ${count} recorded`}
+        accessibilityLabel={`${word} −${value.toFixed(1)}, ${count}`}
+        accessibilityHint={dim || undefined}
         disabled={disabled}
         onPress={() => {
           Haptics.impactAsync(kind === 'major' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium);
@@ -47,10 +57,11 @@ export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, o
         style={({ pressed }) => [
           styles.key,
           { height, backgroundColor: fill, opacity: disabled && !dim ? 0.4 : 1, transform: [{ translateY: pressed && !disabled ? 5 : 0 }] },
-          narrow && { paddingTop: padTop },
+          narrow && !tight && { paddingTop: padTop },
+          tight && (ringLeft ? { paddingLeft: ring + 12 } : { paddingRight: ring + 12 }),
         ]}
       >
-        {noLabel ? null : <Txt v="overline" color={fg} style={{ letterSpacing: 2 }}>{kind === 'major' ? 'Major' : 'Minor'}</Txt>}
+        {noLabel ? null : <Txt v="overline" color={fg} style={{ letterSpacing: 2 }}>{word}</Txt>}
         <Txt v="scoreHero" color={fg} style={{ fontSize: big, lineHeight: big }}>{'−' + value.toFixed(1)}</Txt>
         {onUndo ? null : (
           <View style={[styles.count, (countLeft ?? side === 'hong') ? { left: 8 } : { right: 8 }, { backgroundColor: c.ground }, height < 120 && { top: 6, minWidth: 24, height: 24 }]}>
@@ -64,11 +75,11 @@ export function DeductionPad({ side, kind, value, count, disabled, dim, onTap, o
         return (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Remove one ${kind === 'major' ? 'major' : 'minor'} deduction, ${count} recorded`}
+            accessibilityLabel={`${t('undo', 'Undo')} ${word} −${value.toFixed(1)}, ${count}`}
             disabled={off}
             hitSlop={6}
             onPress={() => { Haptics.selectionAsync(); onUndo(); }}
-            style={({ pressed }) => [styles.undo, { width: d, height: d, borderRadius: d / 2, top: small ? 6 : 10, backgroundColor: c.ground, borderColor: '#ffffff', opacity: pressed ? 0.7 : 1 },
+            style={({ pressed }) => [styles.undo, { width: d, height: d, borderRadius: d / 2, top: tight ? Math.max(4, Math.round((height - d) / 2)) : small ? 6 : 10, backgroundColor: c.ground, borderColor: '#ffffff', opacity: pressed ? 0.7 : 1 },
               (countLeft ?? side === 'hong') ? { left: 8 } : { right: 8 }]}
           >
             <View style={{ position: 'absolute', top: 2, left: 2, opacity: count ? 0.9 : 0.35 }}><Icon name="undo" size={small ? 11 : 13} color={c.ink} /></View>
@@ -104,15 +115,18 @@ export function CriterionStepper({ side, value, min, max, disabled, onChange, co
   );
 }
 
-/** A criterion value the judge taps to open the number grid (as on the judge tablet manual). `dim`: shut by the scoring phase. */
+/**
+ * A criterion value the judge taps to open the number grid (as on the judge tablet manual).
+ * `dim`: shut by the scoring phase; the reason, read out as the accessibility hint.
+ */
 export function ScoreChip({ side, value, disabled, dim, onPress, compact, label }: {
-  side: KeySide; value: number | null; disabled?: boolean; dim?: boolean; onPress: () => void; compact?: boolean; label: string;
+  side: KeySide; value: number | null; disabled?: boolean; dim?: string | null; onPress: () => void; compact?: boolean; label: string;
 }) {
   const { c } = useTheme();
   const fill = side === 'hong' ? c.hong : c.chung;
   return (
     // Not picked yet: outlined 0.0. Picked: filled with the value.
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value == null ? 'not scored yet' : f1(value / 10)}. Tap to score`} disabled={disabled} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value == null ? '–' : f1(value / 10)}`} accessibilityHint={dim || undefined} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.chip, { height: compact ? 44 : 52, backgroundColor: value == null ? 'transparent' : fill, borderWidth: 2, borderColor: fill, borderStyle: value == null ? 'dashed' : 'solid', opacity: dim ? DIM : disabled ? 0.55 : pressed ? 0.8 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }]}>
       <Txt v="scoreLg" color={value == null ? (side === 'hong' ? 'hongText' : 'chungText') : '#ffffff'} style={{ fontSize: compact ? 24 : 28, lineHeight: compact ? 28 : 32, opacity: value == null ? 0.6 : 1 }}>{f1((value ?? 0) / 10)}</Txt>
     </Pressable>
@@ -129,7 +143,9 @@ function StepBtn({ icon, size, disabled, onPress, label }: { icon: IconName; siz
   );
 }
 
-export function ScoreSummary({ accuracy, presentation, deduction, compact, align = 'start', labels = ['Accuracy', 'Presentation'] }: { accuracy: number | null; presentation: number | null; deduction?: number; compact?: boolean; align?: 'start' | 'end'; labels?: [string, string] }) {
+export function ScoreSummary({ accuracy, presentation, deduction, compact, align = 'start', labels: given, t = english }: { accuracy: number | null; presentation: number | null; deduction?: number; compact?: boolean; align?: 'start' | 'end'; labels?: [string, string]; t?: TextFn }) {
+  const labels = given ?? [t('wl_acc_full', 'Accuracy'), t('wl_pres_full', 'Presentation')];
+  const totalWord = t('wl_total_full', 'Total');
   const total = accuracy != null && presentation != null ? Math.max(0, accuracy + presentation - (deduction ?? 0)) : null;
   const v = compact ? 22 : 34;
   const part = (k: string, val: string, isTotal?: boolean) => (
@@ -139,13 +155,13 @@ export function ScoreSummary({ accuracy, presentation, deduction, compact, align
     </View>
   );
   return (
-    <View style={[styles.summary, { justifyContent: align === 'end' ? 'flex-end' : 'flex-start' }]} accessibilityLabel={`${labels[0]} ${f1(accuracy)} plus ${labels[1]} ${f1(presentation)} equals ${f1(total)}`}>
+    <View style={[styles.summary, { justifyContent: align === 'end' ? 'flex-end' : 'flex-start' }]} accessibilityLabel={`${labels[0]} ${f1(accuracy)} + ${labels[1]} ${f1(presentation)} = ${totalWord} ${f1(total)}`}>
       {part(labels[0], f1(accuracy))}
       <Txt v="scoreMd" color="inkMuted">+</Txt>
       {part(labels[1], f1(presentation))}
-      {deduction != null ? <><Txt v="scoreMd" color="inkMuted">−</Txt>{part('Deduction', f1(deduction))}</> : null}
+      {deduction != null ? <><Txt v="scoreMd" color="inkMuted">−</Txt>{part(t('wl_taps_ded', 'Deduction'), f1(deduction))}</> : null}
       <Txt v="scoreMd" color="inkMuted">=</Txt>
-      {part('Total', f1(total), true)}
+      {part(totalWord, f1(total), true)}
     </View>
   );
 }
@@ -158,7 +174,8 @@ const SEND: Record<SendState, { key: string; en: string; icon: IconName; off?: b
   confirm: { key: 'confirm', en: 'Tap again to confirm', icon: 'check' },
   sending: { key: 'wl_submitting', en: 'Submitting…', icon: 'refresh', off: true },
   sent: { key: 'wl_sent_btn', en: 'Submitted · locked', icon: 'lock', off: true },
-  failed: { key: 'wl_sub_fail', en: 'Not submitted — tap to retry', icon: 'alert' },
+  // As the portal: the button stays Submit (to retry); SendNote says it failed and why.
+  failed: { key: 'wl_submit', en: 'Submit', icon: 'alert' },
   paused: { key: 'wl_clk_PAUSED', en: 'Paused · scoring locked', icon: 'pause', off: true },
   waiting: { key: 'wl_waiting_start', en: 'Waiting for the operator', icon: 'clock', off: true },
   // Short on purpose (a landscape phone cuts long labels): the reason shows under it in SendNote.
@@ -218,11 +235,11 @@ export function SendNote({ state, error, receipt, showSent, t = english, style }
   let text: string | null = null;
   let color: 'inkMuted' | 'alertText' | 'okText' = 'inkMuted';
   if (state === 'afterStop') text = t('wl_submit_after_stop', 'You can submit after the operator stops the timer.');
-  else if (state === 'failed' && error) {
-    text = `${t('wl_sub_fail', 'Not submitted')}: ${error} · ${t('wl_sub_retry', 'Nothing was lost. Check the connection and press Submit again.')}`;
+  else if (state === 'failed') {
+    text = `${t('wl_sub_fail', 'Not submitted')}${error ? `: ${error}` : ''} · ${t('wl_sub_retry', 'Nothing was lost. Check the connection and press Submit again.')}`;
     color = 'alertText';
   } else if (state === 'sent' && showSent) {
-    text = `${t('wl_sub_done', 'Received by the server')}${receipt ? ` · ${receipt}` : ''}. ${t('lock_notice', 'Changes now need the chief referee.')}`;
+    text = `${t('wl_sub_done', 'Received by the server')}${receipt ? ` · ${receipt}` : ''}. ${t('lock_notice', LOCK_NOTICE)}`;
     color = 'okText';
   }
   if (!text) return null;
@@ -232,6 +249,9 @@ export function SendNote({ state, error, receipt, showSent, t = english, style }
     </View>
   );
 }
+
+/** English fallback of `lock_notice`, shared with the confirm sheet so the key has one English text. */
+export const LOCK_NOTICE = 'You cannot change the score after sending. Only the chief referee can reopen it.';
 
 /** Opacity of a part the scoring phase shuts (portal judge.css `.lock-acc` / `.lock-pres`: .3). */
 export const DIM = 0.35;
@@ -266,9 +286,10 @@ const styles = StyleSheet.create({
 
 /**
  * Full-width notice under the match bar while the judge cannot score (paused by the operator). `bad`: a refused key.
- * `compact` (phone in landscape): a slimmer bar with smaller text, so the long phase notices leave room for the keys.
+ * `compact` (phone in landscape): a slimmer bar with smaller text (at most `lines` lines), so the long phase notices
+ * leave room for the keys.
  */
-export function LockBanner({ text, icon = 'pause', bad, compact }: { text: string; icon?: IconName; bad?: boolean; compact?: boolean }) {
+export function LockBanner({ text, icon = 'pause', bad, compact, lines = 2 }: { text: string; icon?: IconName; bad?: boolean; compact?: boolean; lines?: number }) {
   const { c } = useTheme();
   const ok = icon === 'check' && !bad;
   const fg = bad ? c.alertText : ok ? c.okText : c.goldText;
@@ -276,7 +297,7 @@ export function LockBanner({ text, icon = 'pause', bad, compact }: { text: strin
     <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: bad ? c.alertSoft : ok ? c.okSoft : c.goldSoft, borderColor: bad ? c.alert : ok ? c.ok : c.gold },
       compact && { marginTop: 4, paddingVertical: 4, paddingHorizontal: space[3], borderWidth: 1 }]}>
       <Icon name={icon} size={compact ? 14 : 18} color={fg} />
-      <Txt v="label" color={bad ? 'alertText' : ok ? 'okText' : 'goldText'} numberOfLines={compact ? 2 : undefined}
+      <Txt v="label" color={bad ? 'alertText' : ok ? 'okText' : 'goldText'} numberOfLines={compact ? lines : undefined}
         style={[{ flexShrink: 1 }, compact && { fontSize: 12, lineHeight: 15 }]}>{text}</Txt>
     </View>
   );
