@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { useLinkPill } from '@/device/network';
-import { texts, useSession, useTexts } from '@/live';
+import { APP_NAME, texts, useSession, useTexts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { DevicePrefs } from '@/ui/DevicePrefs';
@@ -40,7 +40,7 @@ export default function Menu() {
         <View style={styles.head}>
           <Button label="‹  Back" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           <View style={{ flex: 1 }}>
-            <Txt v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: 26 }}>D-CLIX SportScore</Txt>
+            <Txt v="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: 26 }}>{APP_NAME}</Txt>
             <Txt v="caption" color="inkMuted">{p ? `${t('signed_in_as', 'Signed in as')} ${p.name} · ${t(`role_${p.role}`, p.role)}${p.ring ? ` · ${t('wl_tab_ring', 'Ring {ring}', { ring: p.ring })}` : ''}` : t('j_NOSIGN', 'Not signed in')}</Txt>
           </View>
           <StatusPill status={link} compact={!wide} />

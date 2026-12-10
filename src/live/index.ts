@@ -21,6 +21,8 @@ import { uuid } from './uuid';
 /** UAT server; a tablet can change it on the Device connection screen. */
 export const UAT_URL = 'https://www.maclubsystem.com/Competitionuat/api/v1';
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
+/** "D-CLIX SportScore", or "D-CLIX SportScore UAT" in the UAT build (app.config.js). */
+export const APP_NAME = Constants.expoConfig?.name ?? 'D-CLIX SportScore';
 export const PLATFORM: DeviceInfo['platform'] = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'web' ? 'web' : 'android';
 
 export const baseUrl = () => getDeviceSettings().serverUrl || process.env.EXPO_PUBLIC_API_URL || UAT_URL;

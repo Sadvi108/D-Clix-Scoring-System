@@ -9,7 +9,7 @@ import * as Haptics from 'expo-haptics';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeypadCapture } from '@/device/keypad';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
-import { session, texts, useSession, useTexts } from '@/live';
+import { APP_NAME, session, texts, useSession, useTexts } from '@/live';
 import { homeFor } from '@/live/routes';
 import { fonts, radius, space } from '@/theme/tokens';
 import { confirm } from '@/ui/confirm';
@@ -130,7 +130,7 @@ export default function SignIn() {
             <View style={[styles.logo, !roomy && { width: compact ? 80 : 104, height: compact ? 80 : 104, borderRadius: compact ? 40 : 52 }]}>
               <Image source={require('../../assets/dclix-logo.png')} style={styles.logoImg} resizeMode="contain" accessibilityLabel="D-CLIX SportScore" />
             </View>
-            <Txt style={{ fontFamily: fonts.sansBold, fontSize: compact ? 24 : 30, lineHeight: compact ? 30 : 38, color: N.ink, textAlign: 'center' }}>D-CLIX SportScore</Txt>
+            <Txt style={{ fontFamily: fonts.sansBold, fontSize: compact ? 24 : 30, lineHeight: compact ? 30 : 38, color: N.ink, textAlign: 'center' }}>{APP_NAME}</Txt>
             <Txt style={{ fontSize: 17, color: N.muted, textAlign: 'center' }}>{t('signin_hint', 'Enter your 6-digit PIN')}</Txt>
           </View>
 
