@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cutoffOpCurrent, cutoffReview, opState } from './__fixtures__/console';
 import { buildConsoleView, type ConsoleViewInput } from './consoleView';
-import { buildQueueExtras, CAT_COLORS, catOf, resetCatColors, seatReady, seatText } from './queueView';
+import { buildQueueExtras, CAT_COLORS, catOf, resetCatColors, seatBaseText, seatReady, seatText } from './queueView';
 
 const input = (p: Partial<ConsoleViewInput> = {}): ConsoleViewInput => ({ state: opState(cutoffOpCurrent), review: null, role: 'OPERATOR', conn: true, sinceRecvMs: 0, ...p });
 const shown = (v: ReturnType<typeof buildConsoleView>) => Object.keys(v.actions).sort();
@@ -130,4 +130,12 @@ test('plan card: only with more than one category; done / now / queued tags and 
     ['MIXED', 'Head to head · games 10-12 · 3 of 3 left', 'Queued', false],
   ]);
   assert.equal(buildQueueExtras({ ...st, plan: st.plan.slice(0, 1) }, 'OPERATOR', { canHold: true }).plan, null);
+});
+
+test('referee tile text comes from the server texts, the unsent count too', () => {
+  const t = (key: string, _fallback: string, params?: Record<string, string | number>) => `[${key}${params ? ` ${Object.values(params).join(',')}` : ''}]`;
+  assert.equal(seatText({ status: 'OFFLINE', ageSec: 300, online: false, unsent: 2 }, 'ON_MAT', t), '[j_OFFLINE_AGO 5 min] ([tile_unsent 2])');
+  assert.equal(seatText({ status: 'WAITING', online: true }, 'SCORING_OPEN', t), '[j_READY_OPEN]');
+  assert.equal(seatBaseText({ status: 'DRAFT', online: true, unsent: 1 } as never, 'SCORING_OPEN', t), '[j_SCORING]');
+  assert.equal(seatBaseText({ status: 'EMPTY', online: false }, 'ON_MAT'), 'Not signed in');
 });

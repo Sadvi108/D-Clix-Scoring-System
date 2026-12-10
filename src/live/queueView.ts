@@ -137,17 +137,21 @@ export function pendingLine(p: PendingConfirm | null | undefined, t: TextFn = fi
 }
 
 /** What a referee tile says: the real state of the device (portal `seatText`). */
-export function seatText(s: Pick<SeatState, 'status' | 'ageSec' | 'unsent' | 'online'>, stage: string): string {
+export function seatText(s: Pick<SeatState, 'status' | 'ageSec' | 'unsent' | 'online'>, stage: string, t: TextFn = fill): string {
+  const base = seatBaseText(s, stage, t);
+  return s.unsent ? `${base} (${t('tile_unsent', '{n} unsent', { n: s.unsent })})` : base;
+}
+
+/** The same without the unsent count. */
+export function seatBaseText(s: Pick<SeatState, 'status' | 'ageSec' | 'online'>, stage: string, t: TextFn = fill): string {
   const st = s.status ?? (s.online ? 'WAITING' : 'OFFLINE');
-  let t: string;
-  if (st === 'SENT') t = 'Sent';
-  else if (st === 'EMPTY') t = 'Not signed in';
-  else if (st === 'OFFLINE') t = s.ageSec != null ? `Offline · ${s.ageSec >= 120 ? `${Math.round(s.ageSec / 60)} min` : `${s.ageSec} s`} ago` : 'Offline';
-  else if (st === 'DRAFT') t = 'Scoring…';
-  else if (stage === 'ON_MAT') t = 'Ready';
-  else if (stage === 'SCORING_OPEN') t = 'Ready · no entry yet';
-  else t = 'Not sent yet';
-  return s.unsent ? `${t} (${s.unsent} unsent)` : t;
+  if (st === 'SENT') return t('j_SENT', 'Sent');
+  if (st === 'EMPTY') return t('j_NOSIGN', 'Not signed in');
+  if (st === 'OFFLINE') return s.ageSec != null ? t('j_OFFLINE_AGO', 'Offline · {s} ago', { s: s.ageSec >= 120 ? `${Math.round(s.ageSec / 60)} min` : `${s.ageSec} s` }) : t('hb_offline', 'Offline');
+  if (st === 'DRAFT') return t('j_SCORING', 'Scoring…');
+  if (stage === 'ON_MAT') return t('j_READY', 'Ready');
+  if (stage === 'SCORING_OPEN') return t('j_READY_OPEN', 'Ready · no entry yet');
+  return t('j_NOT_SENT', 'Not sent yet');
 }
 
 /** Signed in and online: the seat can score. */

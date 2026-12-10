@@ -6,6 +6,7 @@ import type { ActionResult, ReviewAthlete, ReviewForm, ReviewJudge } from '@/api
 import { api, texts, useTexts } from '@/live';
 import type { PlanCard } from '@/live/queueView';
 import { ToneTag } from '@/features/chief/ToneTag';
+import { cornerName } from '@/live/textFn';
 import type { BoardColumn, BoardRow, ConsoleView, SeatStatus } from '@/live/consoleView';
 import { hasTaps, tapLines } from '@/live/tapsView';
 import { useTheme } from '@/theme/ThemeContext';
@@ -18,13 +19,15 @@ import type { RunFn } from './useConsoleLive';
 const JUDGE_STATE: Record<SeatStatus, JudgeState> = { SENT: 'sent', DRAFT: 'scoring', WAITING: 'waiting', OFFLINE: 'offline', EMPTY: 'offline' };
 
 export function JudgeTiles({ v, onSeat }: { v: ConsoleView; onSeat: (seat: number) => void }) {
+  useTexts();
   if (!v.seats.length) return null;
+  const t = texts.t;
   return (
     <Panel>
-      <Txt v="overline" color="inkMuted">Referees · ready {v.readyCount}/{v.seats.length} · sent {v.sentCount}/{v.seatCount} · tap a tile for options</Txt>
+      <Txt v="overline" color="inkMuted">{t('wl_referees2', 'Judges · ready {r} · sent {s} · tap a tile for options', { r: `${v.readyCount}/${v.seats.length}`, s: `${v.sentCount}/${v.seatCount}` })}</Txt>
       <JudgeStatusGrid
         chipWidth={112}
-        judges={v.seats.map((s) => ({ no: s.seat, state: JUDGE_STATE[s.status], label: s.text.replace(/ \(\d+ unsent\)$/, ''), detail: s.totals ?? (s.unsent ? `${s.unsent} unsent` : undefined) }))}
+        judges={v.seats.map((s) => ({ no: s.seat, state: JUDGE_STATE[s.status], label: s.base, detail: s.totals ?? (s.unsent ? t('tile_unsent', '{n} unsent', { n: s.unsent }) : undefined) }))}
         onPress={onSeat}
       />
     </Panel>
@@ -35,6 +38,9 @@ const struck = { textDecorationLine: 'line-through' as const };
 
 function BoardCell({ r, free, big }: { r: BoardRow; free: boolean; big: boolean }) {
   const { c } = useTheme();
+  const t = texts.t;
+  const lab = free ? t('wl_tech_short', 'TECH') : t('wl_acc_short', 'ACC');
+  const why = (x: 'HIGH' | 'LOW') => (x === 'HIGH' ? t('wl_high', 'HIGH') : t('wl_low', 'LOW'));
   const bg = r.state === 'DRAFT' ? c.goldSoft : r.state === 'SENT' ? c.okSoft : 'transparent';
   const fs = big ? 22 : 15;
   if (r.state === 'NONE') {
@@ -42,7 +48,7 @@ function BoardCell({ r, free, big }: { r: BoardRow; free: boolean; big: boolean 
     return (
       <View style={[styles.cell, { borderColor: c.hairline }]}>
         <Txt v="label" style={{ width: 36, fontSize: fs }}>J{r.seat}</Txt>
-        <Txt v="caption" color="inkMuted" style={{ flex: 1, fontSize: big ? 18 : 12 }}>{none ? 'No device' : 'Waiting'}</Txt>
+        <Txt v="caption" color="inkMuted" style={{ flex: 1, fontSize: big ? 18 : 12 }}>{none ? t('wl_no_device', 'No device') : t('j_WAITING', 'Waiting')}</Txt>
       </View>
     );
   }
@@ -50,30 +56,31 @@ function BoardCell({ r, free, big }: { r: BoardRow; free: boolean; big: boolean 
     <View style={[styles.cell, { borderColor: c.hairline, backgroundColor: bg }]}>
       <Txt v="label" style={{ width: 36, fontSize: fs }}>J{r.seat}</Txt>
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
-        <Txt v="caption" style={{ fontSize: big ? 18 : 12 }}>{free ? 'TECH' : 'ACC'} <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offAcc && struck]}>{r.accuracy ?? '–'}</Txt>{r.accWhy ? <Txt v="overline" color="alertText" style={{ fontSize: big ? 13 : 9 }}> {r.accWhy}</Txt> : null}</Txt>
-        <Txt v="caption" style={{ fontSize: big ? 18 : 12 }}>PRES <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offPres && struck]}>{r.presentation ?? '–'}</Txt>{r.presWhy ? <Txt v="overline" color="alertText" style={{ fontSize: big ? 13 : 9 }}> {r.presWhy}</Txt> : null}</Txt>
+        <Txt v="caption" style={{ fontSize: big ? 18 : 12 }}>{lab} <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offAcc && struck]}>{r.accuracy ?? '–'}</Txt>{r.accWhy ? <Txt v="overline" color="alertText" style={{ fontSize: big ? 13 : 9 }}> {why(r.accWhy)}</Txt> : null}</Txt>
+        <Txt v="caption" style={{ fontSize: big ? 18 : 12 }}>{t('wl_pres_short', 'PRES')} <Txt v="caption" style={[{ fontSize: big ? 18 : 12 }, r.offPres && struck]}>{r.presentation ?? '–'}</Txt>{r.presWhy ? <Txt v="overline" color="alertText" style={{ fontSize: big ? 13 : 9 }}> {why(r.presWhy)}</Txt> : null}</Txt>
       </View>
       <Txt v="scoreMd" style={[{ fontSize: big ? 28 : 18 }, r.offTotal && struck]}>{r.total ?? '–'}</Txt>
-      {r.excluded ? <Txt v="overline" color="alertText" style={{ fontSize: 10 }}>{r.excluded}</Txt> : null}
+      {r.excluded ? <Txt v="overline" color="alertText" style={{ fontSize: 10 }}>{why(r.excluded)}</Txt> : null}
     </View>
   );
 }
 
 function BoardColumnView({ col, free, big }: { col: BoardColumn; free: boolean; big: boolean }) {
   const { c } = useTheme();
+  const t = texts.t;
   const tint = col.corner === 'BLUE' ? c.chungSoft : col.corner === 'RED' ? c.hongSoft : c.surfaceRaised;
   return (
     <View style={[styles.col, { borderColor: c.hairline }]}>
       <View style={[styles.colHead, { backgroundColor: tint }]}>
-        <Txt v="label" numberOfLines={1} style={{ fontSize: big ? 22 : 15 }}>{col.corner === 'SOLO' ? col.name : `${col.corner === 'BLUE' ? 'Blue' : 'Red'} · ${col.name}`}</Txt>
+        <Txt v="label" numberOfLines={1} style={{ fontSize: big ? 22 : 15 }}>{col.corner === 'SOLO' ? col.name : `${cornerName(t, col.corner)} · ${col.name}`}</Txt>
         {col.team ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{col.team}</Txt> : null}
       </View>
       {col.rows.map((r) => <BoardCell key={r.seat} r={r} free={free} big={big} />)}
       <View style={styles.avg}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt v="caption" color="inkMuted" style={{ fontSize: big ? 18 : 12 }}>Average</Txt>
+          <Txt v="caption" color="inkMuted" style={{ fontSize: big ? 18 : 12 }}>{t('wl_bd_avg', 'Average of counted scores')}</Txt>
           {col.accAverage != null && col.presAverage != null ? (
-            <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: big ? 16 : 11 }}>{free ? 'TECH' : 'ACC'} {col.accAverage} · PRES {col.presAverage}</Txt>
+            <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: big ? 16 : 11 }}>{free ? t('wl_tech_short', 'TECH') : t('wl_acc_short', 'ACC')} {col.accAverage} · {t('wl_pres_short', 'PRES')} {col.presAverage}</Txt>
           ) : null}
         </View>
         <Txt v="scoreMd" style={{ fontSize: big ? 32 : 20 }}>{col.average ?? '—'}</Txt>
@@ -84,6 +91,8 @@ function BoardColumnView({ col, free, big }: { col: BoardColumn; free: boolean; 
 
 export function JudgeBoard({ v }: { v: ConsoleView }) {
   const { c } = useTheme();
+  useTexts();
+  const t = texts.t;
   const [full, setFull] = useState(false);
   const { swapped } = usePkSides();
   if (!v.board.length || !v.seats.length) return null;
@@ -95,17 +104,17 @@ export function JudgeBoard({ v }: { v: ConsoleView }) {
   return (
     <Panel>
       <View style={styles.head}>
-        <Txt v="overline" color="inkMuted">Judge board</Txt>
-        <Button label="Full screen" variant="secondary" onPress={() => setFull(true)} />
+        <Txt v="overline" color="inkMuted">{t('wl_bd_title', 'Score sheet')} · {t('wl_form_n', 'Form {n}', { n: v.formNo })}</Txt>
+        <Button label={t('wl_bd_full', 'Full screen')} variant="secondary" onPress={() => setFull(true)} />
       </View>
       {cols(false)}
-      {v.dropped ? <Txt v="caption" color="inkMuted">Struck-through scores are dropped (highest and lowest) and not counted. The average uses the scores that count.</Txt> : null}
+      {v.dropped ? <Txt v="caption" color="inkMuted">{t('wl_dropped_legend', 'Struck-through scores are dropped (highest and lowest) and not counted. The average uses the scores that count.')}</Txt> : null}
       {full ? (
         <Modal visible animationType="none" onRequestClose={() => setFull(false)} supportedOrientations={['portrait', 'landscape']}>
           <View style={{ flex: 1, backgroundColor: c.ground, padding: space[4], gap: space[3] }}>
             <View style={styles.head}>
-              <Txt v="heading">Judge board</Txt>
-              <Button label="Close" icon="close" variant="secondary" onPress={() => setFull(false)} />
+              <Txt v="heading">{t('wl_bd_title', 'Score sheet')} · {t('wl_form_n', 'Form {n}', { n: v.formNo })}</Txt>
+              <Button label={t('wl_bd_close', 'Close')} icon="close" variant="secondary" onPress={() => setFull(false)} />
             </View>
             <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{cols(true)}</ScrollView>
           </View>
@@ -116,16 +125,20 @@ export function JudgeBoard({ v }: { v: ConsoleView }) {
 }
 
 function SuggestionLine({ suggested }: { suggested: 'BLUE' | 'RED' | 'TIE' | 'NONE' }) {
-  const text = suggested === 'BLUE' ? 'Suggested winner: Blue' : suggested === 'RED' ? 'Suggested winner: Red' : suggested === 'TIE' ? 'Tie: the chief referee decides' : 'No scores';
+  const t = texts.t;
+  const text = suggested === 'BLUE' ? t('wl_suggested', 'Suggested winner: {name}', { name: t('wl_blue_full', 'CHUNG (Blue)') })
+    : suggested === 'RED' ? t('wl_suggested', 'Suggested winner: {name}', { name: t('wl_red_full', 'HONG (Red)') })
+      : suggested === 'TIE' ? t('wl_tie_chief', 'Tie. Only the RIC can decide.') : t('wl_no_scores', 'No scores yet.');
   return <Txt v="label" color="goldText">{text}</Txt>;
 }
 
 function JudgeTotal({ j }: { j: ReviewJudge | undefined }) {
+  const t = texts.t;
   if (!j) return <Txt v="caption" color="inkMuted" style={styles.jcol}>–</Txt>;
   return (
     <View style={styles.jcol}>
       <Txt v="caption" style={j.counted ? undefined : struck}>{j.total}</Txt>
-      {j.excluded ? <Txt v="overline" color="alertText" style={{ fontSize: 9 }}>{j.excluded}</Txt> : null}
+      {j.excluded ? <Txt v="overline" color="alertText" style={{ fontSize: 9 }}>{j.excluded === 'HIGH' ? t('wl_high', 'HIGH') : t('wl_low', 'LOW')}</Txt> : null}
     </View>
   );
 }
@@ -177,6 +190,8 @@ export function TapsPanel({ forms, open: startOpen = false }: { forms: ReviewFor
 
 export function ReviewTable({ name, athletes }: { name: string; athletes: ReviewAthlete[] }) {
   const { c } = useTheme();
+  useTexts();
+  const t = texts.t;
   const seats = [...new Set(athletes.flatMap((a) => a.judges.map((j) => j.seat)))].sort((a, b) => a - b);
   return (
     <View style={{ gap: 4 }}>
@@ -184,9 +199,9 @@ export function ReviewTable({ name, athletes }: { name: string; athletes: Review
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View>
           <View style={styles.trow}>
-            <Txt v="caption" color="inkMuted" style={styles.ncol}>Athlete</Txt>
+            <Txt v="caption" color="inkMuted" style={styles.ncol}>{t('athlete', 'Athlete')}</Txt>
             {seats.map((s) => <Txt key={s} v="caption" color="inkMuted" style={styles.jcol}>J{s}</Txt>)}
-            <Txt v="caption" color="inkMuted" style={styles.jcol}>Avg</Txt>
+            <Txt v="caption" color="inkMuted" style={styles.jcol}>{t('wl_avg', 'Avg')}</Txt>
           </View>
           {athletes.map((a) => (
             <View key={a.corner + a.name} style={[styles.trow, { borderTopWidth: 1, borderTopColor: c.hairline }]}>
@@ -203,26 +218,28 @@ export function ReviewTable({ name, athletes }: { name: string; athletes: Review
 
 export function Provisional({ v }: { v: ConsoleView }) {
   const { c } = useTheme();
+  useTexts();
+  const t = texts.t;
   if (!v.pk && !v.reviewForms.length) return null;
-  const name = (corner: string) => v.athletes.find((a) => a.corner === corner)?.name ?? (corner === 'BLUE' ? 'Blue' : 'Red');
+  const name = (corner: string) => v.athletes.find((a) => a.corner === corner)?.name ?? cornerName(t, corner);
   return (
     <Panel>
-      <Txt v="overline" color="inkMuted">Provisional result</Txt>
+      <Txt v="overline" color="inkMuted">{t('wl_prov_result', 'Provisional result · not released')}</Txt>
       {v.pk ? (
         <>
           <View style={styles.cols}>
             {v.pk.athletes.map((a) => (
               <View key={a.corner} style={[styles.pkCard, { backgroundColor: a.corner === 'BLUE' ? c.chungSoft : c.hongSoft, borderColor: c.hairline }]}>
-                <Txt v="label" numberOfLines={1}>{a.corner === 'BLUE' ? 'Blue' : 'Red'} · {name(a.corner)}</Txt>
+                <Txt v="label" numberOfLines={1}>{cornerName(t, a.corner)} · {name(a.corner)}</Txt>
                 <Txt v="scoreHero" style={{ fontSize: 40 }}>{a.total ?? '–'}</Txt>
-                <Txt v="caption" color="inkMuted">ACC {a.accuracy ?? '–'} · PRES {a.presentation ?? '–'}</Txt>
+                <Txt v="caption" color="inkMuted">{v.free ? t('wl_tech_short', 'TECH') : t('wl_acc_short', 'ACC')} {a.accuracy ?? '–'} · {t('wl_pres_short', 'PRES')} {a.presentation ?? '–'}</Txt>
               </View>
             ))}
           </View>
           <SuggestionLine suggested={v.pk.suggested} />
         </>
       ) : null}
-      {v.reviewForms.map((f) => <ReviewTable key={f.formNo} name={`${f.name || 'Form'} · F${f.formNo}`} athletes={f.athletes} />)}
+      {v.reviewForms.map((f) => <ReviewTable key={f.formNo} name={`${t('wl_form_n', 'Form {n}', { n: f.formNo })}${f.name ? ` · ${f.name}` : ''}`} athletes={f.athletes} />)}
     </Panel>
   );
 }
@@ -232,6 +249,8 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, o
   v: ConsoleView; run: RunFn; ask: AskFn; busy: boolean; onWalkover: () => void; onMore: () => void; onForms: () => void; onRematch: () => void;
   onGameForms: () => void; onRoundForms: () => void;
 }) {
+  useTexts();
+  const t = texts.t;
   const act = v.actions;
   const gameId = v.gameId;
   if (!gameId) return null;
@@ -242,53 +261,52 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, o
     const sug = v.declare?.suggested;
     const against = (sug === 'BLUE' || sug === 'RED') && sug !== winner;
     ask({
-      title: `Declare ${name} the winner?`,
-      text: against ? `The scores suggest ${sug === 'BLUE' ? 'Blue' : 'Red'}. You are declaring against the suggestion.` : undefined,
-      reason: against ? 'Reason (required against the suggestion)' : 'Reason (optional)',
+      title: t('wl_declare_q', 'Declare {name} the winner?', { name }),
+      text: `${against ? `${t('wl_not_higher', 'This is NOT the higher score.')} ` : ''}${t('wl_declare_text', 'This moves the winner on and cannot be undone here.')}`,
+      reason: t('reason', 'Reason'),
       reasonRequired: against,
-      okLabel: 'Declare winner',
-      go: (reason) => void run('Declare', () => api.declare(gameId, winner, reason), `${name} declared the winner`),
+      okLabel: t('wl_declare_ok', 'Declare winner'),
+      go: (reason) => void run('Declare', () => api.declare(gameId, winner, reason), t('wl_declared', 'Winner declared')),
     });
   };
-  const athlete = v.athletes[0]?.name ?? 'The athlete';
   const noShow = () => ask({
-    title: 'Record a no-show?',
-    text: 'For an athlete who has not performed at all. The ring moves to the next game.',
-    reason: 'Reason', reasonRequired: true, okLabel: 'Record no-show',
-    go: (reason) => void run('No-show', () => api.noShow(gameId, reason), 'No-show recorded'),
+    title: t('wl_ns_q', 'Record a no-show?'),
+    text: t('wl_ns_text', 'For an athlete who has not performed at all. The ring moves to the next game.'),
+    reason: t('reason', 'Reason'), reasonRequired: true, okLabel: t('wl_ns_ok', 'No-show'),
+    go: (reason) => void run('No-show', () => api.noShow(gameId, reason), t('wl_recorded', 'Recorded')),
   });
   const withdraw = () => ask({
-    title: 'Withdraw the athlete?',
-    text: `${athlete} cannot continue. Scores already released stay on record, the forms left are marked Withdrawn, and the athlete gets no rank. The ring moves to the next game.`,
-    reason: 'Reason', reasonRequired: true, okLabel: 'Withdraw', danger: true,
-    go: (reason) => void run('Withdraw', () => api.withdraw(gameId, reason), 'Withdrawal recorded'),
+    title: t('wl_wd_q', 'Withdraw this athlete?'),
+    text: t('wl_wd_text', 'The athlete cannot continue. Scores already released stay on record, the forms left are marked Withdrawn, and the athlete gets no rank. The ring moves to the next game.'),
+    reason: t('reason', 'Reason'), reasonRequired: true, okLabel: t('wl_wd_ok', 'Withdraw'), danger: true,
+    go: (reason) => void run('Withdraw', () => api.withdraw(gameId, reason), t('wl_recorded', 'Recorded')),
   });
   const release = () => ask({
-    title: 'Release the result?',
-    text: 'The result is published to the venue display.',
-    reason: 'Reason (optional)',
-    okLabel: 'Release',
-    go: (reason) => void run('Release', () => api.release(gameId, reason), (r) => ((r as ActionResult | undefined)?.outcome === 'TIE_OPEN' ? 'Tie: the chief referee decides' : 'Released')),
+    title: t('wl_release_q', 'Release the result?'),
+    text: t('wl_release_text', 'The result is final once released.'),
+    reason: t('reason', 'Reason'),
+    okLabel: t('wl_release_ok', 'Release'),
+    go: (reason) => void run('Release', () => api.release(gameId, reason), (r) => ((r as ActionResult | undefined)?.outcome === 'TIE_OPEN' ? t('wl_tie_open', 'Tie: the RIC decides') : t('wl_released', 'Released'))),
   });
   const other = act.walkover || act.noshow || act.withdraw || act.release || act.more || act.forms || act.hold || act.gameForms || act.roundForms;
   if (!act.declare && !other) return null;
   return (
     <Panel>
-      <Txt v="overline" color="inkMuted">Result</Txt>
+      <Txt v="overline" color="inkMuted">{t('wl_result_h', 'Result')}</Txt>
       {act.declare && v.declare?.waitForChief ? (
-        <Txt v="label" color="goldText">Tie: waiting for the chief referee</Txt>
+        <Txt v="label" color="goldText">{t('wl_tie_wait', 'Waiting for the RIC to decide the tie.')}</Txt>
       ) : act.declare ? (
         <>
         {v.declare?.rematchForms ? (
           <View style={[styles.cols, { alignItems: 'center' }]}>
-            <Txt v="label" color="goldText" style={{ flex: 1, minWidth: 220 }}>Tie: choose the winner (chief referee only)</Txt>
-            <Button label="Order a rematch" variant="secondary" disabled={busy || !v.declare.rematchForms.length} onPress={onRematch} />
+            <Txt v="label" color="goldText" style={{ flex: 1, minWidth: 220 }}>{t('wl_tie_pk_h', 'Tie: choose the winner (RIC only)')}</Txt>
+            <Button label={t('wl_tie_rematch', 'Order a rematch')} variant="secondary" disabled={busy || !v.declare.rematchForms.length} onPress={onRematch} />
           </View>
         ) : null}
         <View style={styles.cols}>
           {([['BLUE', blue], ['RED', red]] as const).map(([corner, a]) => (
             <Button key={corner} variant={corner === 'BLUE' ? 'chung' : 'hong'} size="lg" disabled={busy || !a}
-              label={`${texts.t('wl_declare', 'Declare {name}', { name: a?.name ?? corner })}${v.declare?.suggested === corner ? ' ★' : ''}`} onPress={() => declare(corner)} style={{ flex: 1, minWidth: 200 }} />
+              label={`${t('wl_declare', 'Declare {name}', { name: a?.name ?? corner })}${v.declare?.suggested === corner ? ' ★' : ''}`} onPress={() => declare(corner)} style={{ flex: 1, minWidth: 200 }} />
           ))}
         </View>
         </>
@@ -311,19 +329,21 @@ export function ActionsPanel({ v, run, ask, busy, onWalkover, onMore, onForms, o
 /** Tied athletes, and what the chief or operator can do about it. */
 export function TiePanel({ v, busy, onWinner, onRematch }: { v: ConsoleView; busy: boolean; onWinner: () => void; onRematch: () => void }) {
   const { c } = useTheme();
+  useTexts();
+  const t = texts.t;
   const tie = v.tie;
   if (!tie) return null;
   if (tie.state === 'RESOLVED') {
-    return <Panel><Txt v="label" color="okText">Tie resolved</Txt></Panel>;
+    return <Panel><Txt v="label" color="okText">{t('wl_tie_resolved', 'The RIC has decided the tie. You can release the result.')}</Txt></Panel>;
   }
   return (
     <Panel>
-      <Txt v="overline" color="inkMuted">Tie</Txt>
+      <Txt v="overline" color="inkMuted">{t('wl_tie', 'Tie')}</Txt>
       <View>
         <View style={styles.trow}>
-          <Txt v="caption" color="inkMuted" style={styles.ncol}>Athlete</Txt>
-          <Txt v="caption" color="inkMuted" style={styles.jcol}>Rank</Txt>
-          <Txt v="caption" color="inkMuted" style={styles.jcol}>Total</Txt>
+          <Txt v="caption" color="inkMuted" style={styles.ncol}>{t('athlete', 'Athlete')}</Txt>
+          <Txt v="caption" color="inkMuted" style={styles.jcol}>{t('res_rank', 'Rank')}</Txt>
+          <Txt v="caption" color="inkMuted" style={styles.jcol}>{t('total', 'Total')}</Txt>
         </View>
         {(tie.athletes ?? []).map((a) => (
           <View key={a.entryId} style={[styles.trow, { borderTopWidth: 1, borderTopColor: c.hairline }]}>
@@ -338,11 +358,11 @@ export function TiePanel({ v, busy, onWinner, onRematch }: { v: ConsoleView; bus
       </View>
       {tie.canDecide ? (
         <View style={styles.cols}>
-          <Button label="Choose the winner" disabled={busy} onPress={onWinner} />
-          <Button label="Order a rematch" variant="secondary" disabled={busy || !(tie.forms ?? []).length} onPress={onRematch} />
+          <Button label={t('wl_tie_pick', 'Choose the winner')} disabled={busy} onPress={onWinner} />
+          <Button label={t('wl_tie_rematch', 'Order a rematch')} variant="secondary" disabled={busy || !(tie.forms ?? []).length} onPress={onRematch} />
         </View>
       ) : (
-        <Txt v="label" color="goldText">Waiting for the chief referee</Txt>
+        <Txt v="label" color="goldText">{t('wl_tie_wait', 'Waiting for the RIC to decide the tie.')}</Txt>
       )}
     </Panel>
   );
@@ -385,11 +405,12 @@ export function PlanCardView({ plan }: { plan: PlanCard }) {
 }
 
 /** Put a game on hold (portal Dec 2026): the ring goes on with the next game. */
-export function askHold(ask: AskFn, run: RunFn, gameId: string, label?: string) {
+export function askHold(ask: AskFn, run: RunFn, gameId: string) {
+  const t = texts.t;
   ask({
-    title: label ? `Put game ${label} on hold?` : 'Put this game on hold?',
-    text: 'The ring goes on with the next game. Use it when the athlete is injured or busy in another bout. The game waits in the Held list.',
-    reason: 'Reason', reasonRequired: true, okLabel: 'Hold game',
-    go: (reason) => void run('Hold', () => api.hold(gameId, reason), 'Game on hold'),
+    title: t('wl_hold_q', 'Put this game on hold?'),
+    text: t('wl_hold_text', 'The ring goes on with the next game. Use it when the athlete is injured or busy in another bout. The game waits in the Held list.'),
+    reason: t('reason', 'Reason'), reasonRequired: true, okLabel: t('wl_hold_ok', 'Hold game'),
+    go: (reason) => void run('Hold', () => api.hold(gameId, reason), t('wl_hold_done', 'Game on hold')),
   });
 }

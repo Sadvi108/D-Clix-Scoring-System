@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import type { Review } from '@/api/types';
 import { api, poller, session, texts, useLive, useSession, useTexts } from '@/live';
+import { errorText } from '@/live/errorText';
 import { buildConsoleView, needsReview, type ConsoleView } from '@/live/consoleView';
 
 /** `done` is the notice after success: text, or a function of what the action returned. */
@@ -18,7 +19,7 @@ export interface ConsoleModel {
   reloadReview: () => void;
 }
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const msg = (e: unknown) => errorText(e, texts.t);
 
 export function useConsoleLive(): ConsoleModel {
   const sess = useSession();
@@ -74,7 +75,9 @@ export function useConsoleLive(): ConsoleModel {
     setError(null);
     try {
       const result = await fn();
-      showNotice(typeof done === 'function' ? done(result) : done ?? `${label} done`);
+      // Like the web console: a notice only where the server has a text for it.
+      const text = typeof done === 'function' ? done(result) : done;
+      if (text) showNotice(text);
       void poller.pollNow();
       setTick((n) => n + 1);
     } catch (e) {
