@@ -151,13 +151,14 @@ export function buildJudgeView(i: JudgeViewInput): JudgeView {
     if (mode === 'other') notice = { icon: 'alert', text: t('wl_other_method', 'Game {n} is scored another way', { n: cur.gameNo }) };
     else if (sent) notice = { icon: 'check', text: t('wl_sent_wait', 'Waiting for the other judges and the operator.') };
     else if (i.queued) notice = { icon: 'clock', text: i.conn ? t('wl_submitting', 'Submitting…') : 'Saved on this tablet · it will be submitted when the connection is back.' };
-    else if (!i.conn) notice = { icon: 'alert', text: 'Offline · your taps are kept on this tablet.' };
+    // Offline: the judge top bar shows its own red strip (with the last sync), always on screen.
+    else if (!i.conn) notice = null;
     else if (serverLocked) notice = { icon: 'pause', text: 'Scoring is locked for this form.' };
     else if (paused) notice = { icon: 'pause', text: t('wl_paused', 'Paused by the operator. Scoring is locked.') };
     else if (stoppedClosed || (!cur.scoringOpen && cur.waiting === 'STOPPED')) notice = { icon: 'pause', text: t('wl_stopped', 'Game stopped by the operator.') };
     else if (!cur.scoringOpen) notice = { icon: 'clock', text: cur.stage === 'ON_MAT' ? t('wl_wait_start', 'Waiting for the operator to start…') : t('wl_not_open', 'Scoring is not open') };
-    else if (phase === 'ACCURACY') notice = { icon: 'clock', text: t('wl_phase_acc', 'Timer running: enter accuracy / technical now. Presentation opens when the operator stops the timer.') };
-    else if (phase === 'PRESENTATION') notice = { icon: 'check', text: t('wl_phase_pres', 'Timer stopped: accuracy / technical are locked. Enter the presentation score and submit.') };
+    // No banner for the scoring phase (client request, Dec 2026): the clock label (Running / Stopped)
+    // and the dimmed keys say which part is open, and the note under Submit says when it opens.
   }
 
   const cat = st?.category;

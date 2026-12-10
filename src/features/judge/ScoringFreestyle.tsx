@@ -1,19 +1,19 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SheetItem } from '@/api/types';
 import { texts, useTexts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
-import { radius, space } from '@/theme/tokens';
-import { flag } from '@/ui/flag';
-import { MatchBar } from '@/ui/match';
-import { RuleBadge, Txt, f1 } from '@/ui/primitives';
+import { space } from '@/theme/tokens';
+import { Txt, f1 } from '@/ui/primitives';
 import { ScoreGrid } from '@/ui/scoreGrid';
-import { DIM, DeductionPad, LockBanner, ScoreChip, ScoreSummary, SendButton, SendNote, useFlash } from '@/ui/scoring';
+import { DIM, DeductionPad, LockBanner, ScoreChip, SendButton, SendNote, useFlash } from '@/ui/scoring';
 import { KeypadCapture, type KeypadAction } from '@/device/keypad';
 import { ConfirmSend } from './ConfirmSend';
+import { JudgeTopBar, SoloHead, partsLine } from './JudgeHead';
 import { gridRows, keypadUndo, receiptTime, toTenths, fromTenths, type JudgeModel } from './model';
 
 /**
@@ -29,6 +29,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   const { width, height } = useWindowDimensions();
   const wide = width >= 700;
   const short = width > height && height < 520; // phone in landscape
+  const side3 = wide && width > height; // tablet in landscape: keys either side of the two sections
   const [grid, setGrid] = useState<number | null>(null); // page to open: 0 Technical, 1 Presentation
   const [flash, showFlash] = useFlash();
   useTexts();
@@ -55,7 +56,6 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   const cl = chung.calc;
   const techPts = cl?.techSum ?? null; // technical sum (running)
   const presPts = cl?.ok ? cl.presSum : null;
-  const ded = cl?.ded ?? 0;
   const total = cl?.ok ? cl.tot : null;
   const padH = short ? 84 : wide ? 180 : 120; // phone in landscape: the whole key shows above the footer
   // The grid pages only the part(s) open now: technical while the timer runs, presentation after Stop, both without phases.
@@ -65,6 +65,11 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
   ];
 
   const send = j.pressSend;
+  const headEl = (
+    <SoloHead compact={short} athlete={chung.athlete} badge="Freestyle" t={t} clock={v.clock} formName={v.formName} formNo={v.formNo} formCount={v.formCount}
+            total={chung.closed ? null : cl?.tot ?? null}
+            parts={chung.closed || !cl ? null : partsLine([t('wl_acc_short', 'ACC'), t('wl_pres_short', 'PRES')], cl.techSum, cl.presSum, cl.ded)} />
+  );
 
   // USB keypad: 7/9 = −0.3, 4/6 = −0.1 (either column), 1/3 = undo last, Enter = send.
   // Refused keys say why, like the portal's toast.
@@ -86,7 +91,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
     if (!d) return null;
     return (
       <DeductionPad side="solo" kind={kind} value={Math.abs(d.value)} count={chung.local.ded[d.code] ?? 0} height={padH}
-        countLeft={wide && kind === 'major'} style={wide ? { width: Math.min(200, Math.round(width * 0.16)) } : { flex: 1 }}
+        countLeft={side3 && kind === 'major'} style={side3 ? { width: Math.min(200, Math.round(width * 0.16)) } : { flex: 1 }}
         t={t} disabled={accLocked || !chung.can[d.code]} dim={dimAcc} onTap={() => j.tap('chung', d.code)} onUndo={() => j.askUndo('chung', d.code)} undoDisabled={accLocked || !!chung.closed} />
     );
   };
@@ -103,7 +108,7 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
         </View>
         {list.map((it) => (
           <View key={it.code} style={styles.crit}>
-            <Txt v="body" numberOfLines={1} style={[{ flex: 1, minWidth: 0 }, !!dim && { opacity: DIM }]}>{it.label}</Txt>
+            <Txt v="body" style={[{ flex: 1, minWidth: 0 }, !!dim && { opacity: DIM }]}>{it.label}</Txt>
             <View style={{ width: wide ? 96 : 84 }}>
               <ScoreChip side="solo" compact label={it.label} value={toTenths(chung.local.items[it.code])} disabled={shut || !!chung.closed} dim={dim} onPress={() => setGrid(page)} />
             </View>
@@ -122,31 +127,17 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right']}>
+      {/* A phone in landscape gives the status bar's height to the scoring. */}
+      <StatusBar hidden={short} />
       <KeypadCapture onAction={onKeypad} active={grid == null && !j.confirming} />
-      <MatchBar onHome={() => router.push('/ring-status')} compact={!wide || short} matchNo={v.gameNo} ring={wide ? t('wl_tab_ring', 'Ring {ring}', { ring: v.ring }) : undefined} category={v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={wide ? (v.conn ? 'online' : 'offline') : undefined} t={t} />
+      <JudgeTopBar v={v} t={t} onHome={() => router.push('/ring-status')} />
       {flash ? <LockBanner icon="alert" bad text={flash} compact={short} /> : notice ? <LockBanner icon={notice.icon} text={notice.text} compact={short} /> : null}
-      <View style={[styles.who, { backgroundColor: c.chungSoft }, short && { paddingVertical: 4 }]}>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
-            <View style={[styles.tag, { backgroundColor: c.chung }]}><Txt v="overline" color="#ffffff" style={{ fontSize: 10 }}>{chung.athlete.entryId}</Txt></View>
-            {flag(chung.athlete.nat) ? <Txt style={{ fontSize: 20, lineHeight: 24 }}>{flag(chung.athlete.nat)}</Txt> : null}
-            <Txt v="overline" color="inkMuted">{chung.athlete.nat}</Txt>
-            <RuleBadge tone="draft" label="Freestyle" />
-            {/* Phone in landscape: the name shares the first line, leaving the height to the scoring. */}
-            {short ? <Txt v="title" numberOfLines={1} style={{ flex: 1, minWidth: 0, textTransform: 'uppercase', fontSize: 16 }}>{chung.athlete.name}</Txt> : null}
-          </View>
-          {short ? null : <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: wide ? 22 : 17 }}>{chung.athlete.name}</Txt>}
-          {chung.athlete.members?.length && !short ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{chung.athlete.members.join(' · ')}</Txt> : null}
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Txt v="scoreHero" color={v.clock.over ? 'alertText' : v.clock.running ? 'goldText' : 'ink'} style={{ fontSize: short ? 26 : 34, lineHeight: short ? 26 : 34 }}>{v.clock.text}</Txt>
-          <Txt v="overline" color="inkMuted" style={{ fontSize: 10 }}>{v.formName}</Txt>
-          {wide && !short && v.clock.limit ? <Txt v="caption" color="inkMuted" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>{v.clock.limit}</Txt> : null}
-        </View>
-      </View>
+      {/* A phone in landscape scrolls the athlete and clock with the scoring, so the keys get the height. */}
+      {short ? null : headEl}
 
       <ScrollView contentContainerStyle={[styles.body, short && { padding: space[2], gap: space[2] }, wide && { maxWidth: 1200, alignSelf: 'center', width: '100%' }]}>
-        {wide ? (
+        {short ? <View style={{ marginHorizontal: -space[3], marginTop: -space[2] }}>{headEl}</View> : null}
+        {side3 ? (
           <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
             {pad('minor')}
             {items2}
@@ -163,16 +154,14 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
         </Txt>
       </ScrollView>
 
-      <View style={[styles.foot, { borderTopColor: c.hairline, paddingBottom: insets.bottom + space[3] }, wide && { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space[6] }]}>
-        <ScoreSummary accuracy={techPts} presentation={presPts} deduction={ded} labels={[secA.label, secB.label]} compact t={t} />
+      <View style={[styles.foot, { borderTopColor: c.hairline, paddingBottom: insets.bottom + space[3] }, wide && { alignItems: 'center', paddingHorizontal: space[6] }, short && { paddingTop: space[2], paddingBottom: insets.bottom + space[2] }]}>
         <View style={[styles.sendCol, wide && { flexShrink: 1, minWidth: 0 }]}>
           {sendState === 'sent' ? (
             <SendButton state="sent" compact detail={receiptTime(v.receiptAt)} style={wide ? { minWidth: 320 } : null} t={t} />
           ) : (
             <SendButton compact state={sendState} detail={total != null ? f1(total) : null} onPress={send} style={wide ? { minWidth: 320 } : null} t={t} />
           )}
-          {/* A phone in landscape has no height to spare: there the banner already says Submit waits for Stop. */}
-          {short && sendState === 'afterStop' ? null : <SendNote state={sendState} error={v.sendError} t={t} style={styles.note} />}
+          <SendNote state={sendState} error={v.sendError} t={t} style={styles.note} />
         </View>
       </View>
 
@@ -188,8 +177,6 @@ export function ScoringFreestyle({ j }: { j: JudgeModel }) {
 }
 
 const styles = StyleSheet.create({
-  who: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[3] },
-  tag: { height: 20, paddingHorizontal: 6, borderRadius: radius.sm, justifyContent: 'center' },
   body: { padding: space[4], gap: space[4] },
   secHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', borderBottomWidth: 1, paddingBottom: 6 },
   crit: { flexDirection: 'row', alignItems: 'center', gap: 10 },

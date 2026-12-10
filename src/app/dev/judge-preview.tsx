@@ -1,6 +1,6 @@
 // Dev only: the judge screens drawn from fixtures, to check layouts without a PIN or server.
 // Switch the game kind, the state and the scoring part with the small bar at the bottom left, or
-// open it with them: exp://…/--/dev/judge-preview?kind=freestyle&phase=open&part=pres
+// open it with them: exp://…/--/dev/judge-preview?kind=freestyle&phase=open&part=pres (add &bar=0 to hide the bar, &long=1 for long UAT names)
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -29,7 +29,7 @@ const PARTS: Part[] = ['none', 'acc', 'pres'];
 const pick = <T extends string>(list: T[], v: unknown, d: T): T => (list.includes(v as T) ? (v as T) : d);
 
 export default function JudgePreview() {
-  const q = useLocalSearchParams<{ kind?: string; phase?: string; part?: string }>();
+  const q = useLocalSearchParams<{ kind?: string; phase?: string; part?: string; bar?: string; long?: string }>();
   const [kind, setKind] = useState<Kind>(() => pick(KINDS, q.kind, 'pk'));
   const [phase, setPhase] = useState<Phase>(() => pick(PHASES, q.phase, 'open'));
   const [part, setPart] = useState<Part>(() => pick(PARTS, q.part, 'none'));
@@ -64,6 +64,12 @@ export default function JudgePreview() {
       : phase === 'waiting' ? { ...base?.clock, state: 'READY', running: false, remainingMs: null, elapsedMs: 0, ...limits }
         : { ...base?.clock, state: base?.clock?.state ?? 'READY', running: !!base?.clock?.running, remainingMs: null, elapsedMs: base?.clock?.elapsedMs ?? 0, ...limits };
   const state = ringState(base, { clock, phase: part === 'acc' ? 'ACCURACY' : part === 'pres' ? 'PRESENTATION' : null, ...patch });
+  // long=1: a real long category and athlete name from the UAT (the text must wrap, never be cut).
+  if (q.long === '1' && state.current) {
+    state.category = { name: 'RECOGNIZED INDIVIDUAL WANITA', ageGroup: 'Cadet (13 tahun – 14 tahun)', gender: 'Female' };
+    state.round = { name: 'SEMI-FINAL' };
+    state.current = { ...state.current, athletes: state.current.athletes.map((a, n) => ({ ...a, name: n ? 'STEPHANIE QUEK SHU HUI' : 'FELICIA KHOEK HUAI XIANG', team: n ? 'MSN PERAK' : 'PULAU PINANG' })) };
+  }
   const sheet = kind === 'freestyle' ? freestyleSheet : recognizedSheet;
   const cur = state.current;
   const ctx: LocalCtx | null = cur ? { ring: 'A', gameId: cur.gameId, formNo: cur.formNo ?? 1, corners: cur.athletes.map((a) => a.corner) } : null;
@@ -83,11 +89,12 @@ export default function JudgePreview() {
   return (
     <View style={{ flex: 1 }}>
       {screen}
-      <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 4, maxWidth: 360, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+      {/* bar=0 in the link hides this bar, to see the bottom of the screen. */}
+      {q.bar === '0' ? null : <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 4, maxWidth: 360, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' }}>
         {KINDS.map((k) => chip(k, kind === k, () => { setKind(k); local.clear(); }))}
         {PHASES.map((p) => chip(p, phase === p, () => setPhase(p)))}
         {PARTS.map((p) => chip(p, part === p, () => setPart(p), 'part:'))}
-      </View>
+      </View>}
     </View>
   );
 }

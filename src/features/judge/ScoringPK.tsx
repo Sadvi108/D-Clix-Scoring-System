@@ -1,19 +1,21 @@
 import { useKeepAwake } from 'expo-keep-awake';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { texts, useTexts } from '@/live';
 import type { Side } from '@/live/judgeView';
 import { useTheme } from '@/theme/ThemeContext';
 import { space } from '@/theme/tokens';
-import { AthletePlate, FormClock, MatchBar } from '@/ui/match';
+import { AthletePlate, FormClock } from '@/ui/match';
 import { Button, Txt, f1 } from '@/ui/primitives';
 import { DIM, DeductionPad, LockBanner, ScoreChip, SendButton, SendNote, useFlash } from '@/ui/scoring';
 import { ScoreGrid } from '@/ui/scoreGrid';
 import { KeypadCapture, type KeypadAction } from '@/device/keypad';
 import { usePkSides, toggleSides } from './sideLayout';
 import { ConfirmSend } from './ConfirmSend';
+import { JudgeTopBar } from './JudgeHead';
 import { gridRows, keypadUndo, receiptTime, toTenths, fromTenths, type JudgeModel } from './model';
 
 /**
@@ -97,19 +99,22 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'left', 'right', 'bottom']}>
+      {/* A phone in landscape gives the status bar's height to the scoring. */}
+      <StatusBar hidden={compact} />
       <KeypadCapture onAction={onKeypad} active={!grid && !j.confirming} />
-      <MatchBar onHome={() => router.push('/ring-status')} compact={compact} matchNo={v.gameNo} ring={t('wl_tab_ring', 'Ring {ring}', { ring: v.ring })} category={compact ? `${v.category.replace('Male Under', 'Male U')} · ${v.round.replace('Round of ', 'R')}` : v.category} round={v.round} judgeNo={v.seat ?? undefined} connection={v.conn ? 'online' : 'offline'} t={t} />
+      <JudgeTopBar v={v} t={t} onHome={() => router.push('/ring-status')} />
       {/* One line on a phone: the keys need the height. */}
       {flash ? <LockBanner icon="alert" bad text={flash} compact={compact} lines={1} /> : notice ? <LockBanner icon={notice.icon} text={notice.text} compact={compact} lines={1} /> : null}
-      <View style={[styles.plates, { paddingHorizontal: space[4], paddingTop: compact ? 6 : 12, gap }]}>
+      <View style={[styles.plates, { paddingHorizontal: space[4], paddingTop: compact ? 4 : 12, gap }]}>
         <View style={{ flex: 1, minWidth: 0 }}><AthletePlate side={L} mirror={false} athlete={athlete(L)} accuracy={accOf(L)} presentation={presOf(L)} compact={compact} note={closedNote(L)} t={t} /></View>
         <FormClock time={v.clock.text} form={v.formName} formNo={v.formNo} formCount={v.formCount} compact={compact} running={v.clock.running} over={v.clock.over} limit={v.clock.limit} t={t} />
         <View style={{ flex: 1, minWidth: 0 }}><AthletePlate side={R} mirror athlete={athlete(R)} accuracy={accOf(R)} presentation={presOf(R)} compact={compact} note={closedNote(R)} t={t} /></View>
       </View>
 
-      <View style={[styles.body, { paddingHorizontal: space[4], paddingTop: compact ? 8 : 12, gap }]} onLayout={(e) => setBodyH(e.nativeEvent.layout.height - (compact ? 8 : 12))}>
+      <View style={[styles.body, { paddingHorizontal: space[4], paddingTop: compact ? 4 : 12, gap }]} onLayout={(e) => setBodyH(e.nativeEvent.layout.height - (compact ? 4 : 12))}>
         {bodyH > 0 ? keys(L) : <View style={{ width: keyCol }} />}
-        <View style={styles.mid}>
+        {/* Phone in landscape: the rows scroll if a long name or category leaves them too little height. */}
+        <ScrollView style={styles.midBox} contentContainerStyle={[styles.mid, compact && { gap: 4 }]} showsVerticalScrollIndicator={false}>
           {!compact ? (
             <View style={[styles.row, { marginBottom: 4 }, !!dimAcc && { opacity: DIM }]}>
               {[L, 'mid', R].map((k) => k === 'mid' ? (
@@ -122,22 +127,23 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
           {items.map((it) => (
             <View key={it.code} style={styles.row}>
               <View style={[styles.stepCol, compact && { minWidth: 96 }]}>
-                <ScoreChip side={L} compact={compact} label={it.label} value={toTenths(by(L).local.items[it.code])} disabled={presLocked || !!by(L).closed} dim={dimPres} onPress={() => setGrid(L)} />
+                <ScoreChip side={L} compact={compact} dense={compact} label={it.label} value={toTenths(by(L).local.items[it.code])} disabled={presLocked || !!by(L).closed} dim={dimPres} onPress={() => setGrid(L)} />
               </View>
               <View style={[styles.lbl, !!dimPres && { opacity: DIM }]}>
-                <Txt v="label" numberOfLines={compact ? 1 : undefined} style={{ textAlign: 'center', fontSize: compact ? 12 : 14, lineHeight: compact ? 15 : 18 }}>{it.label}</Txt>
-                <Txt v="caption" color="inkMuted" numberOfLines={compact ? 1 : undefined} style={{ textAlign: 'center', fontSize: compact ? 11 : 12 }}>{it.hint ?? `${it.min.toFixed(1)} – ${it.max.toFixed(1)}`}</Txt>
+                <Txt v="label" style={{ textAlign: 'center', fontSize: compact ? 12 : 14, lineHeight: compact ? 15 : 18 }}>{it.label}</Txt>
+                {/* Phone in landscape: the range line gives its height to the rows (the number grid shows it). */}
+                {compact ? null : <Txt v="caption" color="inkMuted" style={{ textAlign: 'center', fontSize: 12 }}>{it.hint ?? `${it.min.toFixed(1)} – ${it.max.toFixed(1)}`}</Txt>}
               </View>
               <View style={[styles.stepCol, compact && { minWidth: 96 }]}>
-                <ScoreChip side={R} compact={compact} label={it.label} value={toTenths(by(R).local.items[it.code])} disabled={presLocked || !!by(R).closed} dim={dimPres} onPress={() => setGrid(R)} />
+                <ScoreChip side={R} compact={compact} dense={compact} label={it.label} value={toTenths(by(R).local.items[it.code])} disabled={presLocked || !!by(R).closed} dim={dimPres} onPress={() => setGrid(R)} />
               </View>
             </View>
           ))}
-        </View>
+        </ScrollView>
         {bodyH > 0 ? keys(R) : <View style={{ width: keyCol }} />}
       </View>
 
-      <View style={[styles.foot, { paddingHorizontal: space[4], paddingVertical: compact ? 8 : 14, gap }]}>
+      <View style={[styles.foot, { paddingHorizontal: space[4], paddingVertical: compact ? 6 : 14, gap }]}>
         <Button icon="swap" variant="secondary" label={compact ? undefined : t('swap_short', 'Swap sides')} accessibilityLabel={swapped ? 'Switch colours: put blue on the left' : 'Switch colours: put red on the left'}
           onPress={toggleSides} style={{ paddingHorizontal: 12, minHeight: compact ? 56 : 64 }} />
         <SendButton state={sendState} label={label} detail={detail} compact={compact} onPress={j.pressSend} style={{ flex: 1 }} t={t} />
@@ -158,7 +164,8 @@ export function ScoringPK({ j }: { j: JudgeModel }) {
 const styles = StyleSheet.create({
   plates: { flexDirection: 'row', alignItems: 'center' },
   body: { flex: 1, flexDirection: 'row', minHeight: 0 },
-  mid: { flex: 1, justifyContent: 'center', gap: 8, minWidth: 0 },
+  midBox: { flex: 1, minWidth: 0 },
+  mid: { flexGrow: 1, justifyContent: 'center', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepCol: { flex: 1, maxWidth: 200, minWidth: 140 },
   lbl: { flex: 1, minWidth: 80, alignItems: 'center' },

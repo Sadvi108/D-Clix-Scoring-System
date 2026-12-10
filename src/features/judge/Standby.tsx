@@ -4,8 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { texts, useTexts } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
-import { MatchBar } from '@/ui/match';
 import { Icon, StatusPill, Txt } from '@/ui/primitives';
+import { JudgeTopBar } from './JudgeHead';
 import type { JudgeModel } from './model';
 
 /** Nothing to score yet (or a game scored another way): who we are waiting for and which games come next. */
@@ -21,7 +21,7 @@ export function Standby({ j }: { j: JudgeModel }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }} edges={['top', 'bottom']}>
-      <MatchBar onHome={() => router.push('/ring-status')} matchNo={v.gameNo || undefined} ring={t('wl_tab_ring', 'Ring {ring}', { ring: v.ring })} category={v.category || t('wl_no_game', 'No game on this ring')} round={v.round || undefined} judgeNo={v.seat ?? undefined} connection={v.conn ? 'online' : 'offline'} compact={!wide} t={t} />
+      <JudgeTopBar v={v} t={t} onHome={() => router.push('/ring-status')} />
       <ScrollView contentContainerStyle={[styles.body, { flexDirection: wide ? 'row' : 'column' }]}>
         <View style={[styles.wait, { flex: wide ? 1 : undefined }]}>
           <View style={[styles.ring, { backgroundColor: c.surfaceRaised, borderColor: c.hairline }]}>
@@ -35,7 +35,6 @@ export function Standby({ j }: { j: JudgeModel }) {
               : t('standby_sub', 'Your sheet opens when scoring starts.')}
           </Txt>
           <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', justifyContent: wide ? 'flex-start' : 'center' }}>
-            <StatusPill status={v.conn ? 'online' : 'offline'} detail={v.conn ? 'synced' : undefined} />
             <StatusPill status="locked" label={t('wl_not_open', 'Scoring is not open')} />
           </View>
         </View>

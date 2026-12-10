@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLinkPill } from '@/device/network';
 import type { Athlete, Side } from '@/core/types';
 import { fill as english, type TextFn } from '@/live/textFn';
@@ -17,9 +17,9 @@ export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, c
   // 'online' / 'sending' from a screen means "show this device's real link": Wired, Wi-Fi or Offline.
   const live = useLinkPill(connection === 'sending');
   const pill = connection === 'online' || connection === 'sending' ? live : connection;
-  return (
-    <View style={[styles.bar, { height: compact ? 48 : 64, backgroundColor: c.surface, borderBottomColor: c.hairline, paddingHorizontal: compact ? space[4] : space[5] }]}>
-      <View style={[styles.side, { justifyContent: 'flex-start' }, compact && { flex: 0 }]}>
+  const narrow = useWindowDimensions().width < 560;
+  const leftEl = (
+      <View style={[styles.side, { justifyContent: 'flex-start' }, compact && { flexGrow: 0 }]}>
         {onHome ? (
           <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Back to role menu" hitSlop={8}
             style={({ pressed }) => ({ minWidth: 44, height: 44, paddingHorizontal: compact ? 0 : 12, flexDirection: 'row', gap: 6, borderRadius: 22, borderWidth: compact ? 0 : 1, borderColor: c.hairline, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.surfaceRaised : 'transparent' })}>
@@ -30,11 +30,18 @@ export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, c
         {matchNo ? <Txt v="scoreMd" style={{ fontSize: compact ? 22 : 28, lineHeight: compact ? 26 : 32 }}>{matchNo}</Txt> : null}
         {ring ? <Txt v="caption" color="inkMuted">{ring}</Txt> : null}
       </View>
-      <View style={[styles.center, compact && { flex: 1, minWidth: 0 }]}>
-        <Txt v={compact ? 'label' : 'heading'} numberOfLines={1} style={{ flexShrink: 1 }}>{category}</Txt>
+  );
+  // The full category, wrapping when long (never cut), with the round under it on a phone. It fills
+  // its box (a fit-content text box on Android cuts the last word).
+  const centerEl = (
+      <View style={[styles.center, narrow ? { alignSelf: 'stretch' } : { flex: compact ? 1 : 2, minWidth: 0 }]}>
+        <Txt v={compact ? 'label' : 'heading'} style={{ textAlign: 'center', alignSelf: 'stretch' }}>{category}</Txt>
+        {round && compact ? <Txt v="caption" color="inkMuted" style={{ textAlign: 'center', fontSize: 12, lineHeight: 15, alignSelf: 'stretch' }}>{round}</Txt> : null}
       </View>
-      <View style={[styles.side, { justifyContent: 'flex-end' }, compact && { flex: 0 }]}>
-        {round && !compact ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{round}</Txt> : null}
+  );
+  const rightEl = (
+      <View style={[styles.side, { justifyContent: 'flex-end' }, compact && { flexGrow: 0 }]}>
+        {round && !compact ? <Txt v="caption" color="inkMuted">{round}</Txt> : null}
         {judgeNo != null ? (
           <View style={styles.judge}>
             <Txt v="overline" color="inkMuted">{roleLabel ?? t('role_JUDGE', 'Judge')}</Txt>
@@ -43,8 +50,18 @@ export function MatchBar({ matchNo, ring, category, round, judgeNo, roleLabel, c
         ) : roleLabel && !compact ? <Txt v="overline" color="inkMuted">{roleLabel}</Txt> : null}
         {pill ? <StatusPill status={pill} compact={compact} /> : null}
       </View>
-    </View>
   );
+  const barStyle = [styles.bar, { minHeight: compact ? 48 : 64, paddingVertical: 4, backgroundColor: c.surface, borderBottomColor: c.hairline, paddingHorizontal: compact ? space[4] : space[5] }];
+  // A phone in portrait: menu, game and link on the first row, the category on its own row under them.
+  if (narrow) {
+    return (
+      <View style={[barStyle, { flexDirection: 'column', alignItems: 'stretch', gap: 2 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>{leftEl}{rightEl}</View>
+        {centerEl}
+      </View>
+    );
+  }
+  return <View style={barStyle}>{leftEl}{centerEl}{rightEl}</View>;
 }
 
 /**
@@ -87,27 +104,33 @@ export function AthletePlate({ side, athlete, tag, accuracy, presentation, compa
   // team keep their room instead of running into the score cells.
   const [width, setWidth] = useState(0);
   const stack = showScores && !note && !compact && width > 0 && width < 380;
+  // Compact (phone in landscape): the total with a small accuracy / presentation line under it, so
+  // the name and team keep their room and are never cut.
   const scores = note ? <Txt v="label" color="inkMuted">{note}</Txt> : showScores ? (
     <View style={[styles.scores, mirror && { flexDirection: 'row-reverse' }]}>
-      <Cell k={t('wl_acc_short', 'ACC')} v={f1(accuracy)} compact={compact} />
-      <Cell k={t('wl_pres_short', 'PRES')} v={f1(presentation)} compact={compact} />
-      <Cell k={t('wl_total_full', 'Total')} v={f1(total)} total compact={compact} />
+      {compact ? null : <Cell k={t('wl_acc_short', 'ACC')} v={f1(accuracy)} />}
+      {compact ? null : <Cell k={t('wl_pres_short', 'PRES')} v={f1(presentation)} />}
+      <View style={{ alignItems: 'center' }}>
+        <Cell k={t('wl_total_full', 'Total')} v={f1(total)} total compact={compact} />
+        {compact ? <Txt v="caption" color="inkMuted" style={{ fontSize: 10, lineHeight: 13 }}>{t('wl_acc_short', 'ACC')} {f1(accuracy)} · {t('wl_pres_short', 'PRES')} {f1(presentation)}</Txt> : null}
+      </View>
     </View>
   ) : null;
   return (
     <View onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
-      style={[styles.plate, { backgroundColor: bg, flexDirection: stack ? 'column' : mirror ? 'row-reverse' : 'row', paddingVertical: compact ? 6 : space[3] },
+      style={[styles.plate, { backgroundColor: bg, flexDirection: stack ? 'column' : mirror ? 'row-reverse' : 'row', paddingVertical: compact ? 4 : space[3] },
         stack && { alignItems: mirror ? 'flex-end' : 'flex-start', gap: space[1] }]}>
       <View style={[{ minWidth: 0, alignItems: mirror ? 'flex-end' : 'flex-start', gap: 2 }, stack ? { alignSelf: 'stretch' } : { flex: 1 }]}>
-        <View style={{ flexDirection: mirror ? 'row-reverse' : 'row', alignItems: 'center', gap: space[2], maxWidth: '100%' }}>
+        <View style={{ flexDirection: mirror ? 'row-reverse' : 'row', alignItems: 'center', gap: space[2], alignSelf: 'stretch' }}>
           <View style={[styles.tag, { backgroundColor: tagBg }]}>
             <Txt v="overline" color={tagFg} style={{ fontSize: 10 }}>{(tag ?? (side === 'solo' ? t('corner_SOLO', 'Athlete') : side === 'chung' ? t('corner_BLUE', 'Chung') : t('corner_RED', 'Hong'))).toUpperCase()}</Txt>
           </View>
           {flag(athlete.nat) ? <Txt style={{ fontSize: compact ? 16 : 22, lineHeight: compact ? 20 : 26 }}>{flag(athlete.nat)}</Txt> : null}
-          <Txt v="overline" color="inkMuted" numberOfLines={1} style={{ fontSize: 12, flexShrink: 1 }}>{athlete.nat}</Txt>
+          {/* Fills the rest of the row (a fit-content row cut its last word on Android). */}
+          <Txt v="overline" color="inkMuted" style={{ fontSize: compact ? 10 : 12, flex: 1, textAlign: mirror ? 'right' : 'left' }}>{athlete.nat}</Txt>
         </View>
-        <Txt v="title" numberOfLines={1} style={{ textTransform: 'uppercase', fontSize: compact ? 15 : 21, lineHeight: compact ? 19 : 26 }}>{athlete.name}</Txt>
-        {athlete.members?.length && !compact ? <Txt v="caption" color="inkMuted" numberOfLines={1}>{athlete.members.join(' · ')}</Txt> : null}
+        <Txt v="title" style={{ textTransform: 'uppercase', fontSize: compact ? 14 : 21, lineHeight: compact ? 17 : 26, textAlign: mirror ? 'right' : 'left' }}>{athlete.name}</Txt>
+        {athlete.members?.length && !compact ? <Txt v="caption" color="inkMuted" style={{ textAlign: mirror ? 'right' : 'left' }}>{athlete.members.join(' · ')}</Txt> : null}
       </View>
       {scores}
     </View>
@@ -126,9 +149,9 @@ function Cell({ k, v, total, compact }: { k: string; v: string; total?: boolean;
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, gap: space[3] },
   // Sides keep their content (menu, game no., ring / round, judge, link); a long category line
-  // shrinks and truncates in the middle instead of squashing them.
+  // wraps in the middle instead of squashing them.
   side: { flexGrow: 1, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  center: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1, minWidth: 0 },
+  center: { alignItems: 'center', justifyContent: 'center' },
   judge: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   plate: { borderRadius: radius.md, paddingHorizontal: space[4], alignItems: 'center', gap: space[3], minWidth: 0 },
   tag: { height: 20, paddingHorizontal: 7, borderRadius: radius.sm, justifyContent: 'center' },

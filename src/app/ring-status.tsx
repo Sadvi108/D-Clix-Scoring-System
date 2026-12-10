@@ -14,7 +14,6 @@ import { radius, space } from '@/theme/tokens';
 import { confirm } from '@/ui/confirm';
 import { Button, Txt } from '@/ui/primitives';
 
-const hms = (ms: number) => (ms ? new Date(ms).toTimeString().slice(0, 8) : '—');
 
 export default function RingStatus() {
   useFreeOrientation();
@@ -59,15 +58,16 @@ export default function RingStatus() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.ground }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={styles.body}>
+        {/* Title on its own line, the actions under it: side by side on a phone they squeezed the
+            title to a letter per line. Online / offline is on the work screen's top bar, not here. */}
         <View style={styles.head}>
-          <View style={[styles.dot, { backgroundColor: live.conn ? c.ok : c.alert }]} />
-          <Txt v="title" style={{ flex: 1 }}>{t('ring', 'Ring')} {p.ring} {p.seat ? `· J${p.seat}` : ''}</Txt>
+          <Button label={`‹  ${t('back', 'Back')}`} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge'))} />
+          <Txt v="title" style={{ flex: 1, minWidth: 160 }}>{t('wl_tab_ring', 'Ring {ring}', { ring: p.ring ?? '' })}{p.seat ? ` · ${t('wl_judge_n', 'Judge {n}', { n: p.seat })}` : ''}</Txt>
+        </View>
+        <View style={styles.actions}>
           <Button label={t('wl_ring_seat', 'Ring / seat')} variant="secondary" onPress={() => router.push('/rings')} />
           <Button label={t('sign_out', 'Sign out')} icon="signout" variant="secondary" onPress={() => { void signOut(); }} />
         </View>
-        <Txt v="caption" color={live.conn ? 'inkMuted' : 'alertText'}>
-          {live.conn ? t('hb_online', 'Online') : t('hb_offline', 'Offline')} · {t('last_sync', 'Last sync')} {hms(live.lastSync)}
-        </Txt>
 
         <DevicePrefs />
 
@@ -119,7 +119,7 @@ export default function RingStatus() {
 const styles = StyleSheet.create({
   body: { padding: space[5], gap: space[4], maxWidth: 900, width: '100%', alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' },
-  dot: { width: 14, height: 14, borderRadius: 7 },
+  actions: { flexDirection: 'row', gap: space[3], flexWrap: 'wrap' },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space[4], gap: 6 },
   kv: { flexDirection: 'row', gap: space[3], alignItems: 'baseline' },
 });

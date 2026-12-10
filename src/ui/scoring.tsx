@@ -121,16 +121,18 @@ export function CriterionStepper({ side, value, min, max, disabled, onChange, co
  * A criterion value the judge taps to open the number grid (as on the judge tablet manual).
  * `dim`: shut by the scoring phase; the reason, read out as the accessibility hint.
  */
-export function ScoreChip({ side, value, disabled, dim, onPress, compact, label }: {
+export function ScoreChip({ side, value, disabled, dim, onPress, compact, dense, label }: {
   side: KeySide; value: number | null; disabled?: boolean; dim?: string | null; onPress: () => void; compact?: boolean; label: string;
+  /** Lowest chip (PK on a phone in landscape, where three rows share little height). */
+  dense?: boolean;
 }) {
   const { c } = useTheme();
   const fill = side === 'hong' ? c.hong : c.chung;
   return (
     // Not picked yet: outlined 0.0. Picked: filled with the value.
     <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value == null ? '–' : f1(value / 10)}`} accessibilityHint={dim || undefined} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.chip, { height: compact ? 44 : 52, backgroundColor: value == null ? 'transparent' : fill, borderWidth: 2, borderColor: fill, borderStyle: value == null ? 'dashed' : 'solid', opacity: dim ? DIM : disabled ? 0.55 : pressed ? 0.8 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }]}>
-      <Txt v="scoreLg" color={value == null ? (side === 'hong' ? 'hongText' : 'chungText') : '#ffffff'} style={{ fontSize: compact ? 24 : 28, lineHeight: compact ? 28 : 32, opacity: value == null ? 0.6 : 1 }}>{f1((value ?? 0) / 10)}</Txt>
+      style={({ pressed }) => [styles.chip, { height: dense ? 34 : compact ? 44 : 52, backgroundColor: value == null ? 'transparent' : fill, borderWidth: 2, borderColor: fill, borderStyle: value == null ? 'dashed' : 'solid', opacity: dim ? DIM : disabled ? 0.55 : pressed ? 0.8 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }]}>
+      <Txt v="scoreLg" color={value == null ? (side === 'hong' ? 'hongText' : 'chungText') : '#ffffff'} style={{ fontSize: dense ? 20 : compact ? 24 : 28, lineHeight: dense ? 24 : compact ? 28 : 32, opacity: value == null ? 0.6 : 1 }}>{f1((value ?? 0) / 10)}</Txt>
     </Pressable>
   );
 }

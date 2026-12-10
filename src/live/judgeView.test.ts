@@ -71,7 +71,8 @@ test('locked when not open, sent or queued; notices explain why', () => {
   const queued = buildJudgeView(input(pkCurrent, { queued: true, conn: false }));
   assert.equal(queued.locked, true);
   assert.equal(queued.notice?.text, 'Saved on this tablet · it will be submitted when the connection is back.');
-  assert.equal(buildJudgeView(input(pkCurrent, { conn: false })).notice?.text, 'Offline · your taps are kept on this tablet.');
+  // Offline is shown by the top bar's own strip (always on screen), not as a second banner.
+  assert.equal(buildJudgeView(input(pkCurrent, { conn: false })).notice, null);
 });
 
 test('provisional totals, missing items and key availability', () => {
@@ -184,7 +185,8 @@ test('ACCURACY phase: only accuracy / technical open, Submit waits for Stop', ()
   assert.equal(v.accLocked, false);
   assert.equal(v.presLocked, true);
   assert.equal(v.sendState, 'afterStop');
-  assert.deepEqual(v.notice, { icon: 'clock', text: '[wl_phase_acc]' });
+  // No banner for the phase (removed at the client's request): the clock label and the dimmed keys say it.
+  assert.equal(v.notice, null);
   assert.equal(v.chung?.can.ACC_01, true);
 });
 
@@ -195,7 +197,7 @@ test('PRESENTATION phase after Stop: scoring stays open for presentation only', 
   assert.equal(v.accLocked, true);
   assert.equal(v.presLocked, false);
   assert.equal(v.sendState, 'ready');
-  assert.deepEqual(v.notice, { icon: 'check', text: '[wl_phase_pres]' });
+  assert.equal(v.notice, null);
   for (const s of [v.chung, v.hong]) assert.ok(Object.values(s!.can).every((x) => x === false));
   assert.equal(buildJudgeView(input(cur, { t: keyT })).sendState, 'incomplete');
 });
