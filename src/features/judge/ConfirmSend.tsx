@@ -42,7 +42,7 @@ export function ConfirmSend({ j }: { j: JudgeModel }) {
           const cl = side.calc;
           return (
             <View key={sd} style={{ flex: 1, gap: 4 }}>
-              <Txt v="label" color={v.chung && v.hong ? (sd === 'chung' ? 'chungText' : 'hongText') : 'chungText'} numberOfLines={1}>{side.athlete.name}</Txt>
+              <Txt v="label" color={v.chung && v.hong ? (sd === 'chung' ? 'chungText' : 'hongText') : 'chungText'}>{side.athlete.name}</Txt>
               <Row k={first.label} v={f1(cl ? (free ? cl.techSum : cl.acc) : null)} />
               <Row k={second?.label ?? t('wl_pres_full', 'Presentation')} v={f1(cl?.ok ? (free ? cl.presSum : cl.pres) : null)} />
               {free && cl && cl.ded > 0 ? <Row k={t('wl_rev_dedct', 'Deductions')} v={`−${f1(cl.ded)}`} /> : null}
