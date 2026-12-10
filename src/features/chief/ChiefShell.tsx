@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLinkPill } from '@/device/network';
-import { OrientationPicker, SidesButton } from '@/ui/DevicePrefs';
+import { LanguagePicker, OrientationPicker, SidesButton } from '@/ui/DevicePrefs';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
 import { session, texts, useLive, useSession, useTexts } from '@/live';
 import { homeFor } from '@/live/routes';
@@ -131,21 +131,9 @@ function AccountMenu({ onClose }: { onClose: () => void }) {
               <Txt v="caption" color="inkMuted">{p?.role ? t(`role_${p.role}`, p.role) : ''}{p?.ring ? ` · ${t('wl_tab_ring', 'Ring {ring}', { ring: p.ring })}` : ''}</Txt>
             </View>
           </View>
-          {row(t('swap_short', 'Swap sides'), <SidesButton />, 'Which colour is on the left of this screen')}
-          {row('Screen direction', <OrientationPicker />, 'Landscape by default')}
-          {tx.languages.length >= 2 ? row(t('language', 'Language'), (
-            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: 230 }}>
-              {tx.languages.map((l) => {
-                const on = l.code === tx.lang;
-                return (
-                  <Pressable key={l.code} onPress={() => void texts.setLang(l.code)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                    style={[styles.chip, { borderColor: on ? c.ink : c.controlBorder, backgroundColor: on ? c.ink : 'transparent' }]}>
-                    <Txt v="label" color={on ? c.surface : 'ink'} style={{ fontSize: 13 }}>{l.native}</Txt>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )) : null}
+          {row(t('swap_short', 'Swap sides'), <SidesButton />, t('swap_sides_sub', 'Which colour is on the left of this screen.'))}
+          {row(t('screen_direction', 'Screen direction'), <OrientationPicker />, t('screen_direction_sub', 'Landscape by default. PK scoring is always landscape.'))}
+          {tx.languages.length >= 2 ? row(t('language', 'Language'), <LanguagePicker />) : null}
           {row(t('ring', 'Ring'), <Button label={t('wl_ring_seat', 'Ring / seat')} icon="chevron" variant="secondary" onPress={() => { onClose(); router.push('/rings'); }} />)}
           <Button label={t('sign_out', 'Sign out')} icon="signout" variant="danger" block onPress={() => void signOut()} />
         </View>
