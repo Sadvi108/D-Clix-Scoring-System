@@ -8,7 +8,7 @@ import { KEYPAD_MAP, KeypadCapture, keyToAction } from '@/device/keypad';
 import { useLink, useLinkPill } from '@/device/network';
 import { normaliseServerUrl, updateDeviceSettings, useDeviceSettings } from '@/device/settings';
 import { useFreeOrientation } from '@/hooks/useFreeOrientation';
-import { api, APP_VERSION, PLATFORM } from '@/live';
+import { api, APP_VERSION, DEFAULT_URL, PLATFORM, UAT_URL } from '@/live';
 import { useTheme } from '@/theme/ThemeContext';
 import { radius, space } from '@/theme/tokens';
 import { KV, Notice } from '@/ui/console';
@@ -107,7 +107,7 @@ export default function Connection() {
                 {test.state === 'testing' ? <ActivityIndicator color={c.goldText} /> : null}
               </View>
               <Notice tone={test.state === 'ok' ? 'ok' : 'alert'} text={test.state === 'ok' || test.state === 'fail' ? test.text ?? null : null} />
-              <Notice tone="info" text="The address must be the API base, ending in /api/v1. Leave it empty to use the UAT server. A saved address takes effect immediately for new requests." />
+              <Notice tone="info" text={`The address must be the API base, ending in /api/v1. Leave it empty to use the ${DEFAULT_URL === UAT_URL ? 'UAT' : 'live'} server (${DEFAULT_URL}). A saved address takes effect immediately for new requests.`} />
               <Button label="Live status" icon="list" variant="secondary" onPress={() => router.push('/ring-status')} />
             </Panel>
           </View>

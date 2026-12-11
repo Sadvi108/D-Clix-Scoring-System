@@ -1,6 +1,6 @@
 {
   "name": "dclix-scoring-system",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/ibm-plex-mono": "^0.4.2",

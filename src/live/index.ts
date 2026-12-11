@@ -18,14 +18,19 @@ import { createTexts } from './texts';
 import { useStore } from './useStore';
 import { uuid } from './uuid';
 
-/** UAT server; a tablet can change it on the Device connection screen. */
+/** Live and UAT servers. A tablet can set another address on the Device connection screen. */
+export const LIVE_URL = 'https://www.maclubsystem.com/Competition/api/v1';
 export const UAT_URL = 'https://www.maclubsystem.com/Competitionuat/api/v1';
+/** True in the UAT build (APP_VARIANT=uat, app.config.js). */
+export const IS_UAT_BUILD = Constants.expoConfig?.extra?.variant === 'uat';
+/** The main app's release build talks to the live server; the UAT build and development builds to UAT. */
+export const DEFAULT_URL = IS_UAT_BUILD || __DEV__ ? UAT_URL : LIVE_URL;
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 /** "D-CLIX SportScore", or "D-CLIX SportScore UAT" in the UAT build (app.config.js). */
 export const APP_NAME = Constants.expoConfig?.name ?? 'D-CLIX SportScore';
 export const PLATFORM: DeviceInfo['platform'] = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'web' ? 'web' : 'android';
 
-export const baseUrl = () => getDeviceSettings().serverUrl || process.env.EXPO_PUBLIC_API_URL || UAT_URL;
+export const baseUrl = () => getDeviceSettings().serverUrl || process.env.EXPO_PUBLIC_API_URL || DEFAULT_URL;
 
 let sessionToken: () => string | null = () => null;
 let currentLang: () => string = () => 'en';

@@ -2,7 +2,7 @@
   "expo": {
     "name": "D-CLIX SportScore",
     "slug": "dclix-scoring-system",
-    "version": "1.7.1",
+    "version": "1.7.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -26,7 +26,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.example.dclixscoring",
-      "versionCode": 10
+      "versionCode": 11
     },
     "web": {
       "favicon": "./assets/favicon.png"
